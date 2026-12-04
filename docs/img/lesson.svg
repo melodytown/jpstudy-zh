@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="640" viewBox="0 0 1040 640" font-family="-apple-system,'Segoe UI','Noto Sans SC',sans-serif">
+  <rect width="1040" height="640" fill="#FAF4EA"/>
+  <rect width="236" height="640" fill="#2B2018"/>
+  <circle cx="34" cy="40" r="14" fill="#B75A33"/>
+  <text x="58" y="46" fill="#EDE3D2" font-family="Georgia,serif" font-size="21" font-weight="bold">日本語</text>
+  <g font-size="13" fill="#B5A287">
+    <text x="42" y="122">首页</text>
+    <rect x="14" y="140" width="208" height="34" rx="9" fill="rgba(183,90,51,.3)"/>
+    <text x="42" y="162" fill="#EDE3D2">课程</text><text x="176" y="162" font-family="Georgia,serif" font-size="11" opacity=".6">Kecheng</text>
+    <text x="42" y="202">复习</text><text x="42" y="242">收藏</text><text x="42" y="282">对话</text>
+    <text x="42" y="322">语法</text><text x="42" y="362">短语</text><text x="42" y="402">听力</text>
+    <text x="42" y="442">阅读</text><text x="42" y="482">检索</text><text x="42" y="522">设置</text>
+  </g>
+
+  <text x="286" y="58" fill="#8B7658" font-size="11" letter-spacing="4" font-weight="bold">UNIT 023 · STAGE 2 · N5</text>
+  <text x="286" y="96" fill="#2E2318" font-family="Georgia,serif" font-size="32" font-weight="bold">～は / ～が（subject）</text>
+  <text x="286" y="122" fill="#8B7658" font-size="12">课程 › N5 › u023　　新词 12 · 语法 2 · 精读 14 句</text>
+
+  <rect x="286" y="140" width="716" height="62" rx="10" fill="rgba(185,133,38,.12)"/>
+  <rect x="286" y="140" width="4" height="62" fill="#B98526"/>
+  <text x="308" y="166" fill="#4E3D2B" font-size="13">本课 12 个新词、2 个语法点、14 句精读。学完你将能读懂与「食べる、忙しい、食堂」有关的句子；</text>
+  <text x="308" y="188" fill="#4E3D2B" font-size="13">练习 ≥70% 达标。</text>
+
+  <text x="286" y="240" fill="#2E2318" font-family="Georgia,serif" font-size="18" font-weight="bold">1　新词 <tspan fill="#8B7658" font-size="13" font-style="italic">Xinci</tspan></text>
+  <rect x="286" y="256" width="716" height="176" rx="14" fill="#FFFCF6" stroke="#E6D9C2"/>
+  <g font-size="11" fill="#8B7658" letter-spacing="2">
+    <text x="306" y="280">词</text><text x="520" y="280">释义</text><text x="660" y="280">例句</text><text x="936" y="280">朗读</text>
+  </g>
+  <line x1="306" y1="290" x2="982" y2="290" stroke="#E6D9C2"/>
+  <g font-size="14">
+    <text x="306" y="318" fill="#2E2318" font-family="Georgia,serif" font-size="17">食べる</text><rect x="372" y="305" width="30" height="16" rx="5" fill="rgba(94,127,78,.18)"/><text x="378" y="317" fill="#5E7F4E" font-size="9" font-weight="bold">动</text>
+    <text x="306" y="338" fill="#97662F" font-size="10">タ＼ベる · ⓿</text>
+    <text x="520" y="318" fill="#2E2318">吃</text><text x="520" y="336" fill="#8B7658" font-size="10">他动词・一段</text>
+    <text x="660" y="318" fill="#2E2318" font-family="Georgia,serif">食堂で食べます。</text><text x="660" y="336" fill="#8B7658" font-size="10">在食堂吃。</text>
+    <circle cx="948" cy="318" r="13" fill="#F3EADB" stroke="#E6D9C2"/><text x="943" y="323" fill="#B75A33" font-size="10">▶</text>
+    <circle cx="976" cy="318" r="13" fill="#F3EADB" stroke="#E6D9C2"/><text x="970" y="323" fill="#B75A33" font-size="10">🐢</text>
+    <line x1="306" y1="352" x2="982" y2="352" stroke="#E6D9C2"/>
+    <text x="306" y="378" fill="#2E2318" font-family="Georgia,serif" font-size="17">忙しい</text><rect x="372" y="365" width="30" height="16" rx="5" fill="rgba(185,133,38,.2)"/><text x="378" y="377" fill="#B98526" font-size="9" font-weight="bold">形</text>
+    <text x="306" y="398" fill="#97662F" font-size="10">イソガシ＼イ · ④</text>
+    <text x="520" y="378" fill="#2E2318">忙碌　<tspan fill="#B98526" font-size="10">⚠ 同形异义</tspan></text>
+    <text x="660" y="378" fill="#2E2318" font-family="Georgia,serif">今日は忙しいです。</text><text x="660" y="396" fill="#8B7658" font-size="10">今天很忙。</text>
+    <circle cx="948" cy="378" r="13" fill="#F3EADB" stroke="#E6D9C2"/><text x="943" y="383" fill="#B75A33" font-size="10">▶</text>
+    <circle cx="976" cy="378" r="13" fill="#F3EADB" stroke="#E6D9C2"/><text x="970" y="383" fill="#B75A33" font-size="10">🐢</text>
+  </g>
+
+  <text x="286" y="472" fill="#2E2318" font-family="Georgia,serif" font-size="18" font-weight="bold">2　精读 <tspan fill="#8B7658" font-size="13" font-style="italic">Jingdu</tspan></text>
+  <rect x="286" y="488" width="716" height="112" rx="14" fill="#FFFCF6" stroke="#E6D9C2"/>
+  <rect x="302" y="502" width="684" height="40" rx="9" fill="rgba(183,90,51,.08)"/>
+  <text x="318" y="520" fill="#8B7658" font-family="Georgia,serif" font-size="11">01</text>
+  <text x="352" y="521" fill="#2E2318" font-family="Georgia,serif" font-size="15">私は食堂で昼ご飯を食べます。</text>
+  <text x="352" y="537" fill="#8B7658" font-size="10">在食堂吃午饭。</text>
+  <rect x="302" y="550" width="684" height="40" rx="9" fill="rgba(94,127,78,.08)"/>
+  <text x="318" y="568" fill="#8B7658" font-family="Georgia,serif" font-size="11">02</text>
+  <text x="352" y="569" fill="#2E2318" font-family="Georgia,serif" font-size="15">今日は忙しいです。</text>
+  <text x="352" y="585" fill="#8B7658" font-size="10">今天很忙。</text>
+</svg>

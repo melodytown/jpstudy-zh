@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="640" viewBox="0 0 1040 640" font-family="-apple-system,'Segoe UI','Noto Sans SC',sans-serif">
+  <rect width="1040" height="640" fill="#FAF4EA"/>
+  <rect width="236" height="640" fill="#2B2018"/>
+  <circle cx="34" cy="40" r="14" fill="#B75A33"/>
+  <text x="58" y="46" fill="#EDE3D2" font-family="Georgia,serif" font-size="21" font-weight="bold">日本語</text>
+  <text x="58" y="62" fill="#B5A287" font-size="9" letter-spacing="3">日常日语，一站就够了</text>
+  <g font-size="13" fill="#B5A287">
+    <rect x="14" y="100" width="208" height="34" rx="9" fill="rgba(183,90,51,.3)"/>
+    <text x="42" y="122" fill="#EDE3D2">首页</text><text x="176" y="122" font-family="Georgia,serif" font-size="11" opacity=".6">Shouye</text>
+    <text x="42" y="162">课程</text><text x="176" y="162" font-family="Georgia,serif" font-size="11" opacity=".6">Kecheng</text>
+    <text x="42" y="202">复习</text><rect x="188" y="188" width="30" height="17" rx="9" fill="#B98526"/><text x="196" y="201" fill="#241A05" font-size="10" font-weight="bold">32</text>
+    <text x="42" y="242">收藏</text><text x="42" y="282">对话</text><text x="42" y="322">语法</text>
+    <text x="42" y="362">短语</text><text x="42" y="402">听力</text><text x="42" y="442">阅读</text><text x="42" y="482">检索</text><text x="42" y="522">设置</text>
+  </g>
+  <g fill="#6D6250" font-size="10">
+    <text x="26" y="590">五十音　关于</text>
+  </g>
+
+  <rect x="286" y="36" width="716" height="180" rx="16" fill="#FFFCF6" stroke="#E6D9C2"/>
+  <rect x="286" y="36" width="716" height="5" rx="2" fill="#B75A33"/>
+  <text x="318" y="76" fill="#B75A33" font-size="10" letter-spacing="4" font-weight="bold">JIXU XUEXI · 继续学习</text>
+  <text x="318" y="118" fill="#2E2318" font-family="Georgia,serif" font-size="34" font-weight="bold">u003 · ～に（destination）</text>
+  <text x="318" y="146" fill="#8B7658" font-size="13">已学 2/545 课 · 卡片 40 张（待复习 22 / 未学 20）</text>
+  <rect x="318" y="162" width="118" height="38" rx="19" fill="#B75A33"/><text x="342" y="186" fill="#FFF7F0" font-size="14" font-weight="bold">开始学 →</text>
+  <rect x="448" y="162" width="118" height="38" rx="19" fill="#F3EADB" stroke="#E6D9C2"/><text x="468" y="186" fill="#2E2318" font-size="14">去复习（32）</text>
+  <rect x="578" y="162" width="90" height="38" rx="19" fill="#F3EADB" stroke="#E6D9C2"/><text x="600" y="186" fill="#2E2318" font-size="14">五十音</text>
+
+  <rect x="286" y="240" width="352" height="300" rx="16" fill="#2B2018"/>
+  <text x="316" y="278" fill="#B5A287" font-size="10" letter-spacing="4">每日一言 · 今日のことば</text>
+  <text x="316" y="352" fill="#F1E7D6" font-family="Georgia,serif" font-size="52">連携</text>
+  <text x="316" y="382" fill="#CBA374" font-size="15">れんけい · ⓪</text>
+  <text x="316" y="414" fill="#B5A287" font-size="17">合作</text>
+  <circle cx="332" cy="486" r="17" fill="rgba(237,227,210,.12)" stroke="rgba(237,227,210,.25)"/><text x="325" y="492" fill="#EDE3D2" font-size="13">▶</text>
+  <circle cx="376" cy="486" r="17" fill="rgba(237,227,210,.12)" stroke="rgba(237,227,210,.25)"/><text x="368" y="492" fill="#EDE3D2" font-size="13">🐢</text>
+
+  <rect x="654" y="240" width="348" height="300" rx="16" fill="#FFFCF6" stroke="#E6D9C2"/>
+  <text x="684" y="278" fill="#B75A33" font-size="10" letter-spacing="4" font-weight="bold">KECHENG DITU · 课程地图</text>
+  <text x="684" y="322" fill="#2E2318" font-family="Georgia,serif" font-size="34" font-weight="bold">2 / 545</text>
+  <text x="684" y="344" fill="#8B7658" font-size="11">已完成课时 · 点行进入课程页</text>
+  <g font-size="13" fill="#4E3D2B">
+    <text x="684" y="384">N5 · 入门</text><rect x="770" y="373" width="170" height="9" rx="4" fill="#F3EADB"/><rect x="770" y="373" width="34" height="9" rx="4" fill="#B75A33"/><text x="952" y="384" fill="#8B7658" font-size="11">2/41</text>
+    <text x="684" y="424">N4 · 基础</text><rect x="770" y="413" width="170" height="9" rx="4" fill="#F3EADB"/><text x="952" y="424" fill="#8B7658" font-size="11">0/49</text>
+    <text x="684" y="464">N3 · 中级</text><rect x="770" y="453" width="170" height="9" rx="4" fill="#F3EADB"/><text x="952" y="464" fill="#8B7658" font-size="11">0/91</text>
+    <text x="684" y="504">N2 · 中上</text><rect x="770" y="493" width="170" height="9" rx="4" fill="#F3EADB"/><text x="952" y="504" fill="#8B7658" font-size="11">0/161</text>
+  </g>
+</svg>
