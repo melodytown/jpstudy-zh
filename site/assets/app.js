@@ -2,6 +2,7 @@
 // 结构对齐参考站 js/app.js 的路由模式（ROUTES 正则表 + 视图容器 + 导航高亮 + 到期徽标）
 import { $, $$, el } from "./lib.js";
 import { stats, NEW_PER_SESSION } from "./srs.js";
+import "./pronounce.js"; // 发音弹窗：长按/右键取词（自初始化）
 
 const ROUTES = [
   { re: /^#\/$/, nav: "home", title: "日本語 · 课程", load: () => import("./home.js") },

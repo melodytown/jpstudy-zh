@@ -132,15 +132,18 @@ function glossSpans(ja, dict) {
 
 function showBubble(w, x, y) {
   bubble?.remove();
-  bubble = el("div", { class: "gl-bubble", style: `left:${Math.min(x, innerWidth - 300)}px;top:${Math.min(y + 12, innerHeight - 140)}px` },
-    el("div", { class: "gl-bubble-word jp" }, w.w,
-      el("button", {
-        class: "gl-bubble-play",
-        onclick: () => (w.a ? playAudio(w.a) : speak(w.w)),
-      }, "▶")),
+  bubble = el("div", { class: "gl-bubble", style: `left:${Math.min(x, innerWidth - 300)}px;top:${Math.min(y + 12, innerHeight - 170)}px` },
+    el("div", { class: "gl-bubble-word jp" }, w.w),
     el("div", { class: "gl-bubble-mean" }, [w.r, w.p ? `音调 ${w.p}` : ""].filter(Boolean).join(" · ")),
     el("div", { class: "gl-bubble-mean" }, w.z),
-    w.u ? el("a", { class: "gl-bubble-mean", href: `#/unit/${w.u}` }, `去 ${w.u} 学这个词 →`) : null,
+    el("div", { class: "gl-bubble-actions" },
+      el("button", {
+        class: "play",
+        onclick: () => (w.a ? playAudio(w.a) : speak(w.w)),
+      }, w.a ? "▶" : "🗣"),
+      el("button", { class: "play", onclick: () => speak(w.r || w.w, { rate: 0.6 }) }, "🐢"),
+      w.u ? el("a", { class: "pp-link", href: `#/unit/${w.u}` }, `去 ${w.u} 学这个词 →`) : null,
+    ),
   );
   document.body.append(bubble);
 }
