@@ -159,6 +159,19 @@ def serve(root: str, port: int) -> ThreadingHTTPServer:
     return httpd
 
 
+def data_dir() -> str:
+    """WebView2 持久化目录：学习进度（IndexedDB）与设置（localStorage）都存在这里。
+
+    pywebview 的 private_mode 默认为 True——关窗就 clear_user_data()，进度和设置全丢。
+    必须显式 private_mode=False 并指定固定 storage_path，数据才落盘到
+    %LOCALAPPDATA%\\jpstudy\\webview（换机器/重装前用首页「导出进度」）。
+    """
+    base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
+    p = os.path.join(base, APP_ID, "webview")
+    os.makedirs(p, exist_ok=True)
+    return p
+
+
 def message_box(text: str) -> None:
     """没有窗口可开时的兜底提示（Windows）。"""
     log(text)
@@ -175,7 +188,8 @@ def open_window(url: str) -> None:
         import webview  # pywebview：Windows 上走 WebView2
 
         webview.create_window(TITLE, url, width=1180, height=880, min_size=(900, 600))
-        webview.start()
+        # 关键：默认 private_mode=True 会把 IndexedDB/localStorage 当临时数据，关窗即毁
+        webview.start(private_mode=False, storage_path=data_dir())
     except Exception as exc:  # 没有 WebView2 / 缺依赖时退回浏览器
         log(f"WebView 启动失败（{exc}），改用默认浏览器。")
         webbrowser.open(url)

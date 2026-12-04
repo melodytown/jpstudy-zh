@@ -15,6 +15,8 @@ references: [site]
 
 IndexedDB 按 `scheme://host:port` 隔离 origin，所以**端口就是进度的一部分**：换端口 = 换一套学习进度。默认端口 `127.0.0.1:17321`。
 
+另有一条持久化前提：WebView2 的用户数据目录必须固定且非私有。`open_window()` 显式传 `private_mode=False, storage_path=%LOCALAPPDATA%\jpstudy\webview`——pywebview 的 `private_mode` 默认是 True（关窗即 `clear_user_data()`），不关掉的话进度与设置（localStorage）重启就没了。
+
 端口被占时分三种情况，不能一视同仁：
 
 1. **占着它的是自己** —— 请求 `GET /__jpstudy`，`app` 字段是 `jpstudy` 就是第二个实例：不起服务，把窗口指过去（必要时用浏览器）。
