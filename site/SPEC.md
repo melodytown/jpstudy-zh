@@ -22,6 +22,7 @@ references: [pipeline, desktop]
 | `#/unit/:id` | unit.js | 课详情：导语 → 词汇表（四列）→ 精读 → 语法 → 提示 → 生活任务 → 7 题型练习（≥70% 达标）→ 底部导航 |
 | `#/review` | review.js | FSRS 复习：3D 闪卡（正面词/音调，背面释义+例句语境），键盘空格翻卡、1–4 评分；到期卡与新卡 3:1 混排（每轮≤10 新卡） |
 | `#/grammar(/:id)` | grammar.js | 语法手册：526 条手风琴 + 过滤 + 收藏星 + 深链 |
+| `#/phrases` | phrases.js | 短语手册：16 分类生活短语 + 过滤 + 逐句朗读 |
 | `#/search` | search.js | 全局检索：词/语法/单元，150ms 防抖 |
 | `#/reading` | reading.js | 阅读库：按课分级读本 + 点词弹义气泡 |
 | `#/listening` | listening.js | 听力库：听音选义 + 听写（字符级 diff） |

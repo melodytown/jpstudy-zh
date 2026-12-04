@@ -306,9 +306,13 @@ for (const u of units) {
   });
 }
 fs.writeFileSync(path.join(OUT, "index.json"), JSON.stringify(index));
-// ---------- 语法手册 + 听力库 ----------
+// ---------- 语法手册 + 听力库 + 短语手册 ----------
 fs.writeFileSync(path.join(OUT, "grammar.json"), JSON.stringify(grammarList));
 fs.writeFileSync(path.join(OUT, "listening.json"), JSON.stringify(listeningItems));
+// 短语是手工内容（content/ 只读），原样发布
+const phrasesPath = path.join(ROOT, "content", "phrases.json");
+const hasPhrases = fs.existsSync(phrasesPath);
+if (hasPhrases) fs.copyFileSync(phrasesPath, path.join(OUT, "phrases.json"));
 
 // ---------- 媒体 ----------
 // --no-media：确定性门禁（check-determinism）用，只验 data 产物，跳过音频大拷贝
@@ -330,6 +334,7 @@ console.log(JSON.stringify({
   drillsTotal: units.reduce((n, u) => n + buildDrillsCount(u), 0),
   grammar: grammarList.length,
   listening: listeningItems.length,
+  phrases: hasPhrases ? JSON.parse(fs.readFileSync(phrasesPath, "utf8")).phraseCats?.length ?? 0 : 0,
   mediaCopied: fs.existsSync(mediaDst),
 }, null, 2));
 

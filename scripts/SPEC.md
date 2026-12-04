@@ -45,6 +45,7 @@ references: [ingest, curriculum, curriculum-lint, text-libs]
 - `words-lite.json` — 查词用精简词表（含 `u` 首教单元、`a` 已过滤音频）
 - `grammar.json` — 语法手册（去重后全部语法点，含中文讲解与首教单元）
 - `listening.json` — 听力库练习（每单元 2 题选择 + 2 题听写）
+- `phrases.json` — 短语手册（手工内容 `content/phrases.json` 原样发布）
 - `kana.json` — 五十音表数据
 - `media/` — 从 `public/media/` 整体复制
 

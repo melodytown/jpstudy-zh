@@ -14,6 +14,7 @@ const ROUTES = [
   { re: /^#\/favorites$/, nav: "favorites", title: "日本語 · 收藏", load: () => import("./favorites.js") },
   { re: /^#\/grammar$/, nav: "grammar", title: "日本語 · 语法手册", load: () => import("./grammar.js") },
   { re: /^#\/grammar\/([\w-]+)$/, nav: "grammar", title: "日本語 · 语法手册", load: () => import("./grammar.js"), args: (m) => ({ id: m[1] }) },
+  { re: /^#\/phrases$/, nav: "phrases", title: "日本語 · 短语手册", load: () => import("./phrases.js") },
   { re: /^#\/listening$/, nav: "listening", title: "日本語 · 听力库", load: () => import("./listening.js") },
   { re: /^#\/reading$/, nav: "reading", title: "日本語 · 阅读库", load: () => import("./reading.js") },
   { re: /^#\/search$/, nav: "search", title: "日本語 · 检索", load: () => import("./search.js") },

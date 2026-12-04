@@ -689,3 +689,17 @@ label.inline { display: flex; align-items: center; gap: 10px; font-size: .9rem; 
 .pp-mean { font-size: .92rem; color: var(--side-dim); margin-top: 4px; }
 .pron-pop .play { background: rgba(237,227,210,.10); border-color: rgba(237,227,210,.22); color: var(--side-fg); }
 .pp-link { color: var(--warn); font-size: .82rem; }
+
+/* 短语手册 */
+.phrase-cat-block { margin-bottom: 26px; }
+.phrase-cat-block h2 .de { font-family: var(--font-jp); font-weight: 500; font-size: .95rem; }
+.phrase-cat {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
+  box-shadow: var(--shadow); overflow: hidden;
+}
+.phrase-row { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+.phrase-row:last-child { border-bottom: none; }
+.phrase-row .de { font-family: var(--font-jp); font-size: 1.08rem; font-weight: 550; }
+.phrase-row .zh { font-size: .82rem; color: var(--muted); margin-top: 2px; }
+.phrase-row .note { font-size: .75rem; background: var(--warn-soft); color: var(--warn); border-radius: 6px; padding: 1px 8px; margin-left: 8px; }
+.phrase-row .tools { display: flex; gap: 6px; flex: 0 0 auto; }
