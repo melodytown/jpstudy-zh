@@ -1,16 +1,14 @@
-// 首页：课程目录 + 进度 + 今日复习
-import { $, el, getJSON, toast } from "./lib.js";
+// 首页：课程目录 + 进度 + 今日复习（路由视图）
+import { el, getJSON, toast } from "./lib.js";
 import { stats, completedUnits, exportProgress, importProgress } from "./srs.js";
-
-const app = $("#app");
 
 const LEVEL_NAME = { N5: "N5 · 入门", N4: "N4 · 基础", N3: "N3 · 中级", N2: "N2 · 中上", N1: "N1 · 高级" };
 
-async function main() {
+export async function render(view) {
   const [index, done, st] = await Promise.all([getJSON("data/index.json"), completedUnits(), stats()]);
 
   const next = index.find((u) => !done.has(u.id)) ?? index[0];
-  app.textContent = "";
+  view.textContent = "";
 
   const top = el("div", { class: "card" },
     el("div", { class: "row" },
@@ -20,16 +18,16 @@ async function main() {
           `已学 ${done.size}/${index.length} 课 · 卡片 ${st.total} 张（待复习 ${st.due} / 未学 ${st.fresh}）`),
       ),
       el("div", { class: "spacer" }),
-      el("a", { class: "btn primary", href: `unit.html?u=${next.id}` }, `${next.id} ${next.g.join(" / ")}`),
+      el("a", { class: "btn primary", href: `#/unit/${next.id}` }, `${next.id} ${next.g.join(" / ")}`),
     ),
     el("div", { class: "row", style: "margin-top:10px" },
-      el("a", { class: "btn", href: "review.html" }, `去复习${st.due ? `（${st.due}）` : ""}`),
-      el("a", { class: "btn", href: "kana.html" }, "五十音"),
+      el("a", { class: "btn", href: "#/review" }, `去复习${st.due ? `（${st.due}）` : ""}`),
+      el("a", { class: "btn", href: "#/kana" }, "五十音"),
       el("button", { onclick: () => backup() }, "导出进度"),
       el("button", { onclick: () => restore() }, "导入进度"),
     ),
   );
-  app.append(top);
+  view.append(top);
 
   for (const level of ["N5", "N4", "N3", "N2", "N1"]) {
     const us = index.filter((u) => u.level === level);
@@ -42,13 +40,13 @@ async function main() {
       el("progress", { value: finished, max: us.length }),
       el("div", { class: "grid units", style: "margin-top:12px" },
         us.map((u) =>
-          el("a", { class: `unitcell${done.has(u.id) ? " done" : ""}`, href: `unit.html?u=${u.id}` },
+          el("a", { class: `unitcell${done.has(u.id) ? " done" : ""}`, href: `#/unit/${u.id}` },
             el("div", { class: "id" }, `${u.id}${done.has(u.id) ? " ✓" : ""}`),
             el("div", {}, u.g.join(" / ").slice(0, 40)),
             el("div", { class: "dim small" }, `${u.first}…`),
           ))),
     );
-    app.append(section);
+    view.append(section);
   }
 }
 
@@ -75,5 +73,3 @@ function restore() {
   });
   input.click();
 }
-
-main().catch((e) => { app.innerHTML = `<div class="empty">加载失败：${e.message}</div>`; });

@@ -1,8 +1,6 @@
-// 单元页：语法讲解 → 单词 → 精读 → 操练 → 完成本课
-import { $, el, getJSON, qs, rubySpan, audioBtn, toast, speak, japaneseVoice } from "./lib.js";
+// 单元页：新词 → 精读 → 操练 → 语法参考 → 完成本课（路由视图）
+import { el, getJSON, rubySpan, audioBtn, toast, speak, japaneseVoice } from "./lib.js";
 import { ensureUnitCards, completedUnits } from "./srs.js";
-
-const app = $("#app");
 
 function sectionTitle(t, hint) {
   return el("h2", {}, t, hint ? el("span", { class: "dim small" }, `　${hint}`) : null);
@@ -35,7 +33,7 @@ function renderGrammar(g) {
 
 // OpenJLPT 的注音格式：{漢字|かんじ}
 function furiganaToRuby(s) {
-  const esc = (x) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const esc = (x) => x.replace(/&/g, "\u0026amp;").replace(/</g, "\u0026lt;");
   return esc(s).replace(/\{([^|{}]+)\|([^}]+)\}/g, "<ruby>$1<rt>$2</rt></ruby>");
 }
 
@@ -112,8 +110,7 @@ function renderDrill(d, i) {
   return box;
 }
 
-async function main() {
-  const id = qs("u") ?? "u001";
+export async function render(view, { id = "u001" }) {
   const [unit, index, done] = await Promise.all([
     getJSON(`data/units/${id}.json`),
     getJSON("data/index.json"),
@@ -124,36 +121,36 @@ async function main() {
   const next = index[pos + 1];
 
   document.title = `${unit.id} · ${unit.grammar.map((g) => g.pattern).join(" / ")}`;
-  app.textContent = "";
+  view.textContent = "";
 
   // 头
-  app.append(el("div", { class: "row" },
+  view.append(el("div", { class: "row" },
     el("h1", {}, `${unit.id}　`, el("span", { class: "badge" }, unit.level),
       done.has(unit.id) ? el("span", { class: "badge ok" }, "已完成") : null),
     el("div", { class: "spacer" }),
-    prev ? el("a", { class: "btn", href: `unit.html?u=${prev.id}` }, "← 上一课") : null,
-    next ? el("a", { class: "btn", href: `unit.html?u=${next.id}` }, "下一课 →") : null,
+    prev ? el("a", { class: "btn", href: `#/unit/${prev.id}` }, "← 上一课") : null,
+    next ? el("a", { class: "btn", href: `#/unit/${next.id}` }, "下一课 →") : null,
   ));
-  app.append(el("div", { class: "dim small" },
+  view.append(el("div", { class: "dim small" },
     `语法 ${unit.grammar.length} 个 · 新词 ${unit.words.length} 个 · 例句 ${unit.sentences.length} 句`));
 
   // 单词
-  app.append(sectionTitle("新词", `${unit.words.length} 个`));
-  if (!unit.words.length) app.append(el("div", { class: "card dim" }, "本课没有新词，只做复习与阅读。"));
+  view.append(sectionTitle("新词", `${unit.words.length} 个`));
+  if (!unit.words.length) view.append(el("div", { class: "card dim" }, "本课没有新词，只做复习与阅读。"));
   const words = el("div", { class: "words" });
   for (const w of unit.words) words.append(renderWord(w));
-  app.append(words);
+  view.append(words);
 
   // 精读
-  app.append(sectionTitle("精读", `${unit.sentences.length} 句`));
+  view.append(sectionTitle("精读", `${unit.sentences.length} 句`));
   const noAudio = unit.sentences.filter((s) => !s.audio).length;
   if (noAudio) {
-    app.append(el("div", { class: "dim small" },
+    view.append(el("div", { class: "dim small" },
       "🔊 真人录音 · 🗣 系统语音朗读",
       japaneseVoice() ? "" : "（系统未装日语语音，🗣 会提示安装方法）"));
   }
   for (const s of unit.sentences) {
-    app.append(el("div", { class: "sentence" },
+    view.append(el("div", { class: "sentence" },
       el("div", { class: "row" },
         rubySpan(s.ruby, "ja"),
         el("div", { class: "spacer" }),
@@ -167,8 +164,8 @@ async function main() {
   }
 
   // 操练
-  app.append(sectionTitle("操练", `${unit.drills.length} 题`));
-  unit.drills.forEach((d, i) => app.append(renderDrill(d, i)));
+  view.append(sectionTitle("操练", `${unit.drills.length} 题`));
+  unit.drills.forEach((d, i) => view.append(renderDrill(d, i)));
 
   // 语法（放最后，可折叠：词汇/句子优先，语法按需查）
   const gDetails = el("details", { class: "card", id: "grammar-box" },
@@ -184,7 +181,7 @@ async function main() {
     gDetails.append(el("div", { class: "dim small", style: "margin:6px 0" }, "扫一眼接续和反例就行，看不懂再回来细读。"));
     for (const g of unit.grammar) gDetails.append(renderGrammar(g));
   }
-  app.append(gDetails);
+  view.append(gDetails);
 
   // 完成
   const btn = el("button", { class: "primary", style: "width:100%;padding:14px;font-size:16px" },
@@ -196,13 +193,11 @@ async function main() {
     btn.textContent = r.existed ? "这一课已经在复习里了" : `已加入 ${r.added} 张卡片`;
     toast(r.existed ? "已存在" : `+${r.added} 张卡`);
   });
-  app.append(el("div", { style: "margin-top:24px" }, btn));
+  view.append(el("div", { style: "margin-top:24px" }, btn));
 
-  app.append(el("div", { class: "row", style: "margin-top:16px" },
-    prev ? el("a", { class: "btn", href: `unit.html?u=${prev.id}` }, "← 上一课") : null,
+  view.append(el("div", { class: "row", style: "margin-top:16px" },
+    prev ? el("a", { class: "btn", href: `#/unit/${prev.id}` }, "← 上一课") : null,
     el("div", { class: "spacer" }),
-    next ? el("a", { class: "btn primary", href: `unit.html?u=${next.id}` }, "下一课 →") : null,
+    next ? el("a", { class: "btn primary", href: `#/unit/${next.id}` }, "下一课 →") : null,
   ));
 }
-
-main().catch((e) => { app.innerHTML = `<div class="empty">加载失败：${e.message}</div>`; });

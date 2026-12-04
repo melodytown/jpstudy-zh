@@ -150,8 +150,8 @@ async function mountRuntimeNotice() {
     el("strong", {}, `备用端口 ${info.port}　`),
     "默认端口 17321 被别的程序占用，本次改用这个端口。学习进度按端口隔离：这里看到的进度与默认端口互不相通，要迁移请用首页的「导出进度 / 导入进度」。",
   );
-  const top = document.querySelector("header.top");
-  if (top) top.after(bar); else document.body.prepend(bar);
+  // SPA 外壳没有 header.top，提醒条置顶全宽（路由切换不会清掉它）
+  document.body.prepend(bar);
 }
 
 if (typeof document !== "undefined") {
