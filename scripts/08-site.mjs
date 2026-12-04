@@ -28,6 +28,27 @@ if (!haveMedia) console.warn("警告：public/media 不存在，音频字段原�
 const audioOf = (f) => (f && haveMedia && !haveMedia.has(f) ? null : f ?? null);
 // 纯假名句子没有 ruby 段 → 用整句兜底，前端统一渲染
 const fixRuby = (ruby, ja) => (Array.isArray(ruby) && ruby.length ? ruby : [[ja, null]]);
+// 确定性打乱（FNV-1a 种子 + LCG）：同输入必然同输出（architecture.md「阶段串接」不变量），
+// 以题面内容为种子，重跑 data:site 不产生 diff。
+function hashSeed(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+function shuffleWith(seed, items) {
+  const a = [...items];
+  let s = (seed >>> 0) || 1;
+  for (let i = a.length - 1; i > 0; i--) {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    // 用高位线性映射取 j，避免 `s % n` 的低位取模偏差把正确答案挤向选项首位
+    const j = Math.floor((s / 4294967296) * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(path.join(OUT, "units"), { recursive: true });
 
@@ -131,12 +152,13 @@ function buildDrills(unit) {
     let pos = 0;
     for (let i = 0; i < idx; i++) pos += toks[i].s.length;
     const blanked = s.ja.slice(0, pos) + "（　）" + s.ja.slice(pos + target.length);
-    const pool = [...PARTICLES].filter((p) => p !== target).sort(() => 0.5 - Math.random()).slice(0, 3);
+    const seed = hashSeed(`${unit.id}|${s.ja}`);
+    const pool = shuffleWith(seed, [...PARTICLES].filter((p) => p !== target)).slice(0, 3);
     drills.push({
       type: "particle",
       sentence: blanked,
       ruby: fixRuby(s.ruby, s.ja),
-      options: [target, ...pool].sort(() => 0.5 - Math.random()),
+      options: shuffleWith(seed ^ 0x9e3779b9, [target, ...pool]),
       answer: target,
       zh: s.zh,
     });
@@ -195,9 +217,10 @@ for (const u of units) {
 fs.writeFileSync(path.join(OUT, "index.json"), JSON.stringify(index));
 
 // ---------- 媒体 ----------
+// --no-media：确定性门禁（check-determinism）用，只验 data 产物，跳过音频大拷贝
 const mediaSrc = path.join(ROOT, "public/media");
 const mediaDst = path.join(SITE, "media");
-if (fs.existsSync(mediaSrc)) {
+if (!process.argv.includes("--no-media") && fs.existsSync(mediaSrc)) {
   fs.rmSync(mediaDst, { recursive: true, force: true });
   fs.cpSync(mediaSrc, mediaDst, { recursive: true });
 }

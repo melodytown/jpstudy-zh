@@ -51,3 +51,5 @@ references: [ingest, curriculum, curriculum-lint, text-libs]
 ## 可复现性
 
 不写真实时间戳：`06-lint` 的报告时间固定为 epoch（`new Date(0)`），所以同输入重跑得到逐字节相同的 `lint-report.md`。上游身份只由 `raw/SOURCES.json` 的 commit 记录，不靠"某天拉到的版本"。
+
+`08-site` 同理：练习选项的打乱以题面内容为哈希种子（`hashSeed`/`shuffleWith`），同输入重跑产出逐字节相同的 `site/data`；`npm run test:site`（`scripts/check-determinism.mjs`）连跑两次比对产物哈希作为门禁，失败即红灯，且自带备份/恢复、不在工作区留痕。
