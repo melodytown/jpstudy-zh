@@ -175,7 +175,7 @@ if (typeof document !== "undefined") {
 }
 
 // ---------- 系统语音（TTS） ----------
-// 真人录音只覆盖 687 / 12951 句，其余句子和五十音都靠系统日语语音。
+// 例句音频（VoicePeak 合成）只覆盖 687 / 12951 句，其余句子和五十音都靠系统日语语音。
 // 系统没装 ja-JP 语音时 speechSynthesis 会静默不发声，所以必须明确告诉用户怎么装，
 // 不能让按钮点了像坏的一样。
 export function japaneseVoice() {
