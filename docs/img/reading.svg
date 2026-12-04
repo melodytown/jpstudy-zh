@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="640" viewBox="0 0 1040 640" font-family="-apple-system,'Segoe UI','Noto Sans SC',sans-serif">
+  <rect width="1040" height="640" fill="#FAF4EA"/>
+  <rect width="236" height="640" fill="#2B2018"/>
+  <circle cx="34" cy="40" r="14" fill="#B75A33"/>
+  <text x="58" y="46" fill="#EDE3D2" font-family="Georgia,serif" font-size="21" font-weight="bold">日本語</text>
+  <g font-size="13" fill="#B5A287">
+    <text x="42" y="122">首页</text><text x="42" y="162">课程</text><text x="42" y="202">复习</text>
+    <text x="42" y="242">收藏</text><text x="42" y="282">对话</text><text x="42" y="322">语法</text>
+    <text x="42" y="362">短语</text><text x="42" y="402">听力</text>
+    <rect x="14" y="420" width="208" height="34" rx="9" fill="rgba(183,90,51,.3)"/>
+    <text x="42" y="442" fill="#EDE3D2">阅读</text><text x="176" y="442" font-family="Georgia,serif" font-size="11" opacity=".6">Yomu</text>
+    <text x="42" y="482">检索</text><text x="42" y="522">设置</text>
+  </g>
+
+  <text x="286" y="58" fill="#B75A33" font-size="11" letter-spacing="4" font-weight="bold">よむ · 阅读</text>
+  <text x="286" y="96" fill="#2E2318" font-family="Georgia,serif" font-size="30" font-weight="bold">阅读库</text>
+  <text x="286" y="122" fill="#8B7658" font-size="12">545 个分级读本 · 按课分级 · 生词点一下看读音和意思</text>
+
+  <rect x="286" y="148" width="716" height="150" rx="14" fill="#FFFCF6" stroke="#E6D9C2"/>
+  <text x="318" y="200" fill="#2E2318" font-family="Georgia,serif" font-size="26">
+    <tspan fill="#B75A33" text-decoration="underline" style="text-decoration-style:dotted">彼女</tspan>は<tspan fill="#B75A33" text-decoration="underline" style="text-decoration-style:dotted">日本人</tspan>ですか。
+  </text>
+  <text x="318" y="230" fill="#8B7658" font-size="13">她是日本人吗？</text>
+  <g font-size="11">
+    <circle cx="330" cy="262" r="13" fill="#F3EADB" stroke="#E6D9C2"/><text x="325" y="267" fill="#B75A33" font-size="10">▶</text>
+    <circle cx="364" cy="262" r="13" fill="#F3EADB" stroke="#E6D9C2"/><text x="358" y="267" fill="#B75A33" font-size="10">🐢</text>
+  </g>
+
+  <rect x="520" y="196" width="230" height="126" rx="12" fill="#2B2018"/>
+  <text x="540" y="228" fill="#F1E7D6" font-family="Georgia,serif" font-size="19">彼女</text>
+  <circle cx="586" cy="222" r="12" fill="rgba(237,227,210,.12)" stroke="rgba(237,227,210,.25)"/><text x="581" y="227" fill="#EDE3D2" font-size="9">▶</text>
+  <text x="540" y="252" fill="#CBA374" font-size="11">かのじょ · 音调 ③</text>
+  <text x="540" y="274" fill="#B5A287" font-size="11">她；女朋友</text>
+  <text x="540" y="298" fill="#D6A54E" font-size="11">去 u023 学这个词 →</text>
+
+  <rect x="286" y="322" width="716" height="120" rx="14" fill="#FFFCF6" stroke="#E6D9C2"/>
+  <text x="318" y="376" fill="#2E2318" font-family="Georgia,serif" font-size="26">
+    <tspan fill="#B75A33" text-decoration="underline" style="text-decoration-style:dotted">食堂</tspan>で<tspan fill="#B75A33" text-decoration="underline" style="text-decoration-style:dotted">昼ご飯</tspan>を食べます。
+  </text>
+  <text x="318" y="406" fill="#8B7658" font-size="13">在食堂吃午饭。</text>
+
+  <g font-size="12">
+    <rect x="286" y="474" width="110" height="34" rx="17" fill="#B75A33"/><text x="306" y="496" fill="#FFF7F0" font-weight="bold">去这一课学</text>
+    <rect x="410" y="474" width="100" height="34" rx="17" fill="#FFFCF6" stroke="#E6D9C2"/><text x="428" y="496" fill="#2E2318">下一本 →</text>
+    <text x="286" y="540" fill="#8B7658" font-size="11">虚线生词一点：读音 · 音调 · 释义 · 播放 · 跳转　（Esc / 点空白关闭）</text>
+  </g>
+</svg>

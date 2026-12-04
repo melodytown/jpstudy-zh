@@ -37,9 +37,17 @@ jpstudy 用一条**可复现的数据流水线**把公开词表/例句/音频整
 |---|---|
 | ![首页](docs/img/home.svg) | ![课详情](docs/img/lesson.svg) |
 
-| 复习（3D 闪卡） | |
+| 3D 闪卡复习 | 短语手册 |
 |---|---|
-| ![复习](docs/img/review.svg) | 设计系统：暖色纸感 + 236px 侧栏 + 居中主区 + 移动端 tabbar；6 主题一键切换 |
+| ![复习](docs/img/review.svg) | ![短语手册](docs/img/phrases.svg) |
+
+| 听力库 | 阅读库 · 点词弹义 |
+|---|---|
+| ![听力库](docs/img/listening.svg) | ![阅读库](docs/img/reading.svg) |
+
+| 主题系统 | |
+|---|---|
+| ![主题系统](docs/img/themes.svg) | |
 
 ## 快速开始
 
@@ -114,4 +122,3 @@ npm run package                    # desktop/release/ 下出便携 zip + 安装�
 
 - 本项目代码：[MIT](LICENSE)
 - 课程内容来自上游公开数据，分发须保留 `THIRD-PARTY-NOTICES.md` 署名：牌组（CC BY-NC 4.0，**只能非商业分发**）、OpenJLPT 与 kanjium（CC BY-SA 4.0）、Tatoeba（CC BY 2.0 FR）
-- `content/` 下的同形异义表、语法中文讲解、短语手册为本项目原创

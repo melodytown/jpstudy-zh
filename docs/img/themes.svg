@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="640" viewBox="0 0 1040 640" font-family="-apple-system,'Segoe UI','Noto Sans SC',sans-serif">
+  <rect width="1040" height="640" fill="#FAF4EA"/>
+  <rect width="236" height="640" fill="#2B2018"/>
+  <circle cx="34" cy="40" r="14" fill="#B75A33"/>
+  <text x="58" y="46" fill="#EDE3D2" font-family="Georgia,serif" font-size="21" font-weight="bold">日本語</text>
+  <g font-size="13" fill="#B5A287">
+    <text x="42" y="122">首页</text><text x="42" y="162">课程</text><text x="42" y="202">复习</text>
+    <text x="42" y="242">收藏</text><text x="42" y="282">对话</text><text x="42" y="322">语法</text>
+    <text x="42" y="362">短语</text><text x="42" y="402">听力</text><text x="42" y="442">阅读</text>
+    <text x="42" y="482">检索</text>
+    <rect x="14" y="500" width="208" height="34" rx="9" fill="rgba(183,90,51,.3)"/>
+    <text x="42" y="522" fill="#EDE3D2">设置</text><text x="176" y="522" font-family="Georgia,serif" font-size="11" opacity=".6">Settei</text>
+  </g>
+
+  <text x="286" y="58" fill="#B75A33" font-size="11" letter-spacing="4" font-weight="bold">せってい · 设置</text>
+  <text x="286" y="96" fill="#2E2318" font-family="Georgia,serif" font-size="30" font-weight="bold">配色 · 6 套暖色主题</text>
+  <text x="286" y="122" fill="#8B7658" font-size="12">一键换肤，日间/夜间随系统自动切换，选择会记住</text>
+
+  <g font-size="13" font-weight="bold">
+    <rect x="286" y="150" width="128" height="48" rx="12" fill="#FFFCF6" stroke="#B75A33" stroke-width="2"/>
+    <circle cx="310" cy="174" r="8" fill="#FAF4EA" stroke="#D4C3A4"/><circle cx="328" cy="174" r="8" fill="#B75A33"/><circle cx="346" cy="174" r="8" fill="#2E2318"/><text x="362" y="179" fill="#2E2318">暖纸</text>
+    <rect x="426" y="150" width="128" height="48" rx="12" fill="#FFFCF6" stroke="#E6D9C2"/>
+    <circle cx="450" cy="174" r="8" fill="#F5F0E3" stroke="#D4C3A4"/><circle cx="468" cy="174" r="8" fill="#8C6D3F"/><circle cx="486" cy="174" r="8" fill="#2F2920"/><text x="502" y="179" fill="#2E2318">米茶</text>
+    <rect x="566" y="150" width="128" height="48" rx="12" fill="#FFFCF6" stroke="#E6D9C2"/>
+    <circle cx="590" cy="174" r="8" fill="#F3EBE0" stroke="#D4C3A4"/><circle cx="608" cy="174" r="8" fill="#7A4B2C"/><circle cx="626" cy="174" r="8" fill="#2B211A"/><text x="642" y="179" fill="#2E2318">栗棕</text>
+    <rect x="286" y="212" width="128" height="48" rx="12" fill="#FFFCF6" stroke="#E6D9C2"/>
+    <circle cx="310" cy="236" r="8" fill="#FAF0EC" stroke="#D4C3A4"/><circle cx="328" cy="236" r="8" fill="#B05060"/><circle cx="346" cy="236" r="8" fill="#2E2024"/><text x="362" y="241" fill="#2E2318">绯梅</text>
+    <rect x="426" y="212" width="128" height="48" rx="12" fill="#FFFCF6" stroke="#E6D9C2"/>
+    <circle cx="450" cy="236" r="8" fill="#F4F2E5" stroke="#D4C3A4"/><circle cx="468" cy="236" r="8" fill="#6B7F4B"/><circle cx="486" cy="236" r="8" fill="#26291C"/><text x="502" y="241" fill="#2E2318">抹茶</text>
+    <rect x="566" y="212" width="128" height="48" rx="12" fill="#FFFCF6" stroke="#E6D9C2"/>
+    <circle cx="590" cy="236" r="8" fill="#F5F0F3" stroke="#D4C3A4"/><circle cx="608" cy="236" r="8" fill="#7A5C8E"/><circle cx="626" cy="236" r="8" fill="#28212B"/><text x="642" y="241" fill="#2E2318">紫阳</text>
+  </g>
+
+  <rect x="286" y="300" width="342" height="200" rx="14" fill="#FAF4EA" stroke="#E6D9C2"/>
+  <text x="310" y="330" fill="#B75A33" font-size="10" letter-spacing="3" font-weight="bold">日间 · 暖纸</text>
+  <rect x="310" y="346" width="294" height="126" rx="10" fill="#FFFCF6" stroke="#E6D9C2"/>
+  <text x="330" y="380" fill="#2E2318" font-family="Georgia,serif" font-size="18">今日の一言</text>
+  <text x="330" y="404" fill="#8B7658" font-size="11">一键换肤，日/夜随系统</text>
+  <rect x="330" y="422" width="92" height="32" rx="16" fill="#B75A33"/><text x="348" y="443" fill="#FFF7F0" font-size="12" font-weight="bold">开始学</text>
+
+  <rect x="660" y="300" width="342" height="200" rx="14" fill="#1B1610" stroke="#3C3122"/>
+  <text x="684" y="330" fill="#E08A5E" font-size="10" letter-spacing="3" font-weight="bold">夜间 · 暖深</text>
+  <rect x="684" y="346" width="294" height="126" rx="10" fill="#241D15" stroke="#3C3122"/>
+  <text x="704" y="380" fill="#F1E7D6" font-family="Georgia,serif" font-size="18">今日の一言</text>
+  <text x="704" y="404" fill="#A99375" font-size="11">同一主题自动降亮度</text>
+  <rect x="704" y="422" width="92" height="32" rx="16" fill="#E08A5E"/><text x="722" y="443" fill="#1B1610" font-size="12" font-weight="bold">开始学</text>
+
+  <text x="286" y="556" fill="#8B7658" font-size="11">暖纸 / 米茶 / 栗棕 / 绯梅 / 抹茶 / 紫阳　·　6 套全部为暖色护眼基调</text>
+</svg>

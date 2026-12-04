@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="640" viewBox="0 0 1040 640" font-family="-apple-system,'Segoe UI','Noto Sans SC',sans-serif">
+  <rect width="1040" height="640" fill="#FAF4EA"/>
+  <rect width="236" height="640" fill="#2B2018"/>
+  <circle cx="34" cy="40" r="14" fill="#B75A33"/>
+  <text x="58" y="46" fill="#EDE3D2" font-family="Georgia,serif" font-size="21" font-weight="bold">日本語</text>
+  <g font-size="13" fill="#B5A287">
+    <text x="42" y="122">首页</text><text x="42" y="162">课程</text><text x="42" y="202">复习</text>
+    <text x="42" y="242">收藏</text><text x="42" y="282">对话</text><text x="42" y="322">语法</text>
+    <rect x="14" y="340" width="208" height="34" rx="9" fill="rgba(183,90,51,.3)"/>
+    <text x="42" y="362" fill="#EDE3D2">短语</text><text x="176" y="362" font-family="Georgia,serif" font-size="11" opacity=".6">Fureezu</text>
+    <text x="42" y="402">听力</text><text x="42" y="442">阅读</text><text x="42" y="482">检索</text><text x="42" y="522">设置</text>
+  </g>
+
+  <text x="286" y="58" fill="#B75A33" font-size="11" letter-spacing="4" font-weight="bold">フレーズ · 短语</text>
+  <text x="286" y="96" fill="#2E2318" font-family="Georgia,serif" font-size="30" font-weight="bold">短语手册</text>
+  <text x="286" y="122" fill="#8B7658" font-size="12">16 个分类 · 121 条生活短语 · 点 🗣 朗读</text>
+  <rect x="286" y="140" width="716" height="40" rx="20" fill="#FFFCF6" stroke="#D4C3A4" stroke-width="1.5"/>
+  <text x="310" y="165" fill="#B5A287" font-size="12">过滤：日文 / 中文 / 注记…</text>
+
+  <rect x="286" y="204" width="716" height="196" rx="14" fill="#FFFCF6" stroke="#E6D9C2"/>
+  <text x="310" y="234" fill="#2E2318" font-family="Georgia,serif" font-size="15" font-weight="bold">救命短语 <tspan fill="#97662F" font-size="12">たすけて！</tspan></text>
+  <g>
+    <line x1="306" y1="250" x2="982" y2="250" stroke="#E6D9C2"/>
+    <text x="310" y="278" fill="#2E2318" font-family="Georgia,serif" font-size="15">もう一度お願いします。</text>
+    <text x="310" y="298" fill="#8B7658" font-size="11">您能再说一遍吗？</text>
+    <circle cx="958" cy="282" r="13" fill="#F3EADB" stroke="#E6D9C2"/><text x="953" y="287" fill="#B75A33" font-size="10">🗣</text>
+    <line x1="306" y1="312" x2="982" y2="312" stroke="#E6D9C2"/>
+    <text x="310" y="340" fill="#2E2318" font-family="Georgia,serif" font-size="15">ゆっくりお願いします。</text>
+    <text x="310" y="360" fill="#8B7658" font-size="11">请说慢一点。</text>
+    <circle cx="958" cy="344" r="13" fill="#F3EADB" stroke="#E6D9C2"/><text x="953" y="349" fill="#B75A33" font-size="10">🗣</text>
+  </g>
+
+  <rect x="286" y="416" width="716" height="134" rx="14" fill="#FFFCF6" stroke="#E6D9C2"/>
+  <text x="310" y="446" fill="#2E2318" font-family="Georgia,serif" font-size="15" font-weight="bold">餐厅 <tspan fill="#97662F" font-size="12">レストラン</tspan></text>
+  <line x1="306" y1="462" x2="982" y2="462" stroke="#E6D9C2"/>
+  <text x="310" y="490" fill="#2E2318" font-family="Georgia,serif" font-size="15">おすすめは何ですか？</text>
+  <text x="310" y="510" fill="#8B7658" font-size="11">您有什么推荐吗？<tspan font-size="9" fill="#B98526" dx="6">进店常用</tspan></text>
+  <circle cx="958" cy="494" r="13" fill="#F3EADB" stroke="#E6D9C2"/><text x="953" y="499" fill="#B75A33" font-size="10">🗣</text>
+</svg>

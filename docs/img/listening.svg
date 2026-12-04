@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="640" viewBox="0 0 1040 640" font-family="-apple-system,'Segoe UI','Noto Sans SC',sans-serif">
+  <rect width="1040" height="640" fill="#FAF4EA"/>
+  <rect width="236" height="640" fill="#2B2018"/>
+  <circle cx="34" cy="40" r="14" fill="#B75A33"/>
+  <text x="58" y="46" fill="#EDE3D2" font-family="Georgia,serif" font-size="21" font-weight="bold">日本語</text>
+  <g font-size="13" fill="#B5A287">
+    <text x="42" y="122">首页</text><text x="42" y="162">课程</text><text x="42" y="202">复习</text>
+    <text x="42" y="242">收藏</text><text x="42" y="282">对话</text><text x="42" y="322">语法</text>
+    <text x="42" y="362">短语</text>
+    <rect x="14" y="380" width="208" height="34" rx="9" fill="rgba(183,90,51,.3)"/>
+    <text x="42" y="402" fill="#EDE3D2">听力</text><text x="176" y="402" font-family="Georgia,serif" font-size="11" opacity=".6">Choukai</text>
+    <text x="42" y="442">阅读</text><text x="42" y="482">检索</text><text x="42" y="522">设置</text>
+  </g>
+
+  <text x="286" y="58" fill="#B75A33" font-size="11" letter-spacing="4" font-weight="bold">ちょうかい · 听力</text>
+  <text x="286" y="96" fill="#2E2318" font-family="Georgia,serif" font-size="30" font-weight="bold">听力库</text>
+  <text x="286" y="122" fill="#8B7658" font-size="12">2176 个练习 · 系统日语语音朗读 · 选择题与听写</text>
+  <g font-size="11">
+    <rect x="286" y="140" width="56" height="28" rx="14" fill="#2E2318"/><text x="302" y="158" fill="#FAF4EA">全部</text>
+    <rect x="352" y="140" width="50" height="28" rx="14" fill="#FFFCF6" stroke="#D4C3A4"/><text x="366" y="158" fill="#4E3D2B">N5</text>
+    <rect x="412" y="140" width="50" height="28" rx="14" fill="#FFFCF6" stroke="#D4C3A4"/><text x="426" y="158" fill="#4E3D2B">N4</text>
+    <rect x="472" y="140" width="50" height="28" rx="14" fill="#FFFCF6" stroke="#D4C3A4"/><text x="486" y="158" fill="#4E3D2B">N3</text>
+    <rect x="546" y="140" width="72" height="28" rx="14" fill="#FFFCF6" stroke="#D4C3A4" stroke-dasharray="4 3"/><text x="558" y="158" fill="#4E3D2B">选择题</text>
+    <rect x="628" y="140" width="60" height="28" rx="14" fill="#FFFCF6" stroke="#D4C3A4" stroke-dasharray="4 3"/><text x="642" y="158" fill="#4E3D2B">听写</text>
+  </g>
+
+  <rect x="286" y="192" width="716" height="184" rx="14" fill="#FFFCF6" stroke="#E6D9C2"/>
+  <g font-size="11">
+    <rect x="310" y="212" width="44" height="20" rx="10" fill="rgba(94,127,78,.18)"/><text x="322" y="226" fill="#5E7F4E" font-weight="bold">N5</text>
+    <rect x="362" y="212" width="86" height="20" rx="10" fill="#F3EADB"/><text x="372" y="226" fill="#8B7658">选择题 · 4选1</text>
+  </g>
+  <g font-size="12">
+    <rect x="310" y="246" width="88" height="30" rx="15" fill="#FFFCF6" stroke="#D4C3A4"/><text x="326" y="265" fill="#2E2318">▶ 播放</text>
+    <rect x="408" y="246" width="92" height="30" rx="15" fill="#FFFCF6" stroke="#D4C3A4"/><text x="422" y="265" fill="#2E2318">🐢 慢速</text>
+    <rect x="510" y="246" width="92" height="30" rx="15" fill="#FFFCF6" stroke="#D4C3A4"/><text x="522" y="265" fill="#2E2318">显示原文</text>
+    <text x="310" y="304" fill="#2E2318" font-weight="bold" font-size="12">你听到的句子是什么意思？</text>
+    <rect x="310" y="316" width="640" height="32" rx="9" fill="rgba(94,127,78,.14)" stroke="#5E7F4E"/><text x="326" y="337" fill="#5E7F4E" font-weight="bold">✓ 远处有船只</text>
+    <rect x="310" y="354" width="640" height="32" rx="9" fill="#FFFCF6" stroke="#E6D9C2"/><text x="326" y="375" fill="#4E3D2B">肉和鱼你喜欢哪个？</text>
+  </g>
+
+  <rect x="286" y="396" width="716" height="196" rx="14" fill="#FFFCF6" stroke="#E6D9C2"/>
+  <g font-size="11">
+    <rect x="310" y="416" width="44" height="20" rx="10" fill="rgba(94,127,78,.18)"/><text x="322" y="430" fill="#5E7F4E" font-weight="bold">N5</text>
+    <rect x="362" y="416" width="52" height="20" rx="10" fill="#F3EADB"/><text x="372" y="430" fill="#8B7658">听写</text>
+    <text x="878" y="430" fill="#8B7658">最好 92%</text>
+  </g>
+  <g font-size="12">
+    <rect x="310" y="450" width="88" height="30" rx="15" fill="#FFFCF6" stroke="#D4C3A4"/><text x="326" y="469" fill="#2E2318">▶ 播放</text>
+    <rect x="408" y="450" width="92" height="30" rx="15" fill="#FFFCF6" stroke="#D4C3A4"/><text x="422" y="469" fill="#2E2318">🐢 慢速</text>
+    <rect x="310" y="492" width="640" height="36" rx="9" fill="#F3EADB" stroke="#D4C3A4" stroke-dasharray="4 3"/><text x="326" y="514" fill="#B5A287" font-size="11">把你听到的句子写在这里…</text>
+  </g>
+  <g font-family="Georgia,serif" font-size="15">
+    <rect x="310" y="542" width="26" height="24" rx="5" fill="rgba(94,127,78,.16)"/><text x="316" y="559" fill="#5E7F4E">今</text>
+    <rect x="340" y="542" width="26" height="24" rx="5" fill="rgba(94,127,78,.16)"/><text x="346" y="559" fill="#5E7F4E">日</text>
+    <rect x="370" y="542" width="26" height="24" rx="5" fill="rgba(94,127,78,.16)"/><text x="376" y="559" fill="#5E7F4E">は</text>
+    <rect x="400" y="542" width="26" height="24" rx="5" fill="rgba(174,70,48,.14)"/><text x="406" y="559" fill="#AE4630">忙</text>
+    <rect x="430" y="542" width="26" height="24" rx="5" fill="rgba(94,127,78,.16)"/><text x="436" y="559" fill="#5E7F4E">し</text>
+    <rect x="460" y="542" width="26" height="24" rx="5" fill="rgba(94,127,78,.16)"/><text x="466" y="559" fill="#5E7F4E">い</text>
+    <rect x="490" y="542" width="26" height="24" rx="5" fill="rgba(94,127,78,.16)"/><text x="496" y="559" fill="#5E7F4E">で</text>
+    <rect x="520" y="542" width="26" height="24" rx="5" fill="rgba(94,127,78,.16)"/><text x="526" y="559" fill="#5E7F4E">す</text>
+  </g>
+  <text x="600" y="559" fill="#AE4630" font-size="11" font-weight="bold">88%　✓ 达标</text>
+</svg>
