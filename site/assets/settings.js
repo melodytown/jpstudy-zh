@@ -10,6 +10,37 @@ export async function render(view) {
     el("h1", { class: "page" }, "设置"),
   );
 
+  // —— 配色（6 套暖色主题，日/夜随系统） ——
+  const THEMES = [
+    ["warm-paper", "暖纸", ["#FAF4EA", "#B75A33", "#2E2318"]],
+    ["rice-tea", "米茶", ["#F5F0E3", "#8C6D3F", "#2F2920"]],
+    ["chestnut", "栗棕", ["#F3EBE0", "#7A4B2C", "#2B211A"]],
+    ["ume", "绯梅", ["#FAF0EC", "#B05060", "#2E2024"]],
+    ["matcha", "抹茶", ["#F4F2E5", "#6B7F4B", "#26291C"]],
+    ["ajisai", "紫阳", ["#F5F0F3", "#7A5C8E", "#28212B"]],
+  ];
+  const currentTheme = localStorage.getItem("theme") ?? "warm-paper";
+  const themeRow = el("div", { class: "theme-row" });
+  for (const [key, name, dots] of THEMES) {
+    const chip = el("button", {
+      class: `theme-chip${key === currentTheme ? " active" : ""}`,
+      onclick: () => {
+        document.documentElement.dataset.theme = key;
+        localStorage.setItem("theme", key);
+        for (const c of themeRow.children) c.classList.remove("active");
+        chip.classList.add("active");
+      },
+    },
+      el("span", { class: "dots" }, dots.map((c) => el("i", { style: `background:${c}` }))),
+      name);
+    themeRow.append(chip);
+  }
+  view.append(el("div", { class: "card set-group" },
+    el("h3", {}, "配色"),
+    el("div", { class: "d" }, "六套暖色护眼主题（1 暖纸 / 3 米茶 / 4 栗棕 / 7 绯梅 / 8 抹茶 / 10 紫阳），日间/夜间随系统自动切换，选择会记住。"),
+    themeRow,
+  ));
+
   // —— 朗读 ——
   const voice = japaneseVoice();
   const rate = Number(localStorage.getItem("ttsRate")) || 0.9;

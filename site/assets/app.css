@@ -703,3 +703,80 @@ label.inline { display: flex; align-items: center; gap: 10px; font-size: .9rem; 
 .phrase-row .zh { font-size: .82rem; color: var(--muted); margin-top: 2px; }
 .phrase-row .note { font-size: .75rem; background: var(--warn-soft); color: var(--warn); border-radius: 6px; padding: 1px 8px; margin-left: 8px; }
 .phrase-row .tools { display: flex; gap: 6px; flex: 0 0 auto; }
+
+/* ============ 配色主题（6 套，日/夜成对；设置页切换，localStorage 记忆） ============ */
+/* 主题只覆盖颜色 token；ok/warn/bad 等语义色随模式全局共享 */
+[data-theme="rice-tea"] {
+  --paper:#F5F0E3; --panel:#FCF8EE; --panel2:#F1E9D6; --panel3:#E6DABF;
+  --ink:#2F2920; --ink2:#4C422F; --muted:#8B8064; --line:#E0D6BC; --line2:#CDBE9C;
+  --accent:#8C6D3F; --accent-soft:#EFE4CC; --ruby:#8A6B3C;
+  --side:#241F15; --side-fg:#EDE4D0; --side-dim:#B3A488;
+}
+[data-theme="chestnut"] {
+  --paper:#F3EBE0; --panel:#FAF4EA; --panel2:#EFE4D3; --panel3:#E2D2BC;
+  --ink:#2B211A; --ink2:#4A382A; --muted:#8A735D; --line:#DFD0BE; --line2:#CBB294;
+  --accent:#7A4B2C; --accent-soft:#ECDAC6; --ruby:#8C5E33;
+  --side:#221812; --side-fg:#EDE0D0; --side-dim:#AC9376;
+}
+[data-theme="ume"] {
+  --paper:#FAF0EC; --panel:#FFFAF7; --panel2:#F4E5E3; --panel3:#EBD5D3;
+  --ink:#2E2024; --ink2:#4E3A40; --muted:#8F7078; --line:#E8D2D2; --line2:#D4B2B6;
+  --accent:#B05060; --accent-soft:#F2DDE0; --ruby:#9A5F72;
+  --side:#25181C; --side-fg:#F0E0E2; --side-dim:#B08D95;
+}
+[data-theme="matcha"] {
+  --paper:#F4F2E5; --panel:#FBFAF0; --panel2:#EDEBDA; --panel3:#DFDCC1;
+  --ink:#26291C; --ink2:#42462F; --muted:#7E8462; --line:#DAD8BC; --line2:#C1BE99;
+  --accent:#6B7F4B; --accent-soft:#E2E7CD; --ruby:#75814E;
+  --side:#1D2115; --side-fg:#E8ECD8; --side-dim:#A2AB84;
+}
+[data-theme="ajisai"] {
+  --paper:#F5F0F3; --panel:#FCF9FB; --panel2:#EFE7ED; --panel3:#E3D5E0;
+  --ink:#28212B; --ink2:#473A50; --muted:#85718C; --line:#DED2DC; --line2:#C5B0C5;
+  --accent:#7A5C8E; --accent-soft:#E9DEEE; --ruby:#8666A0;
+  --side:#1F1722; --side-fg:#EDE2EF; --side-dim:#A78FB4;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="rice-tea"] {
+    --paper:#1A1610; --panel:#242016; --panel2:#2E281B; --panel3:#3A3222;
+    --ink:#EFE6D2; --ink2:#D8CCB2; --muted:#A3947A; --line:#3B3322; --line2:#4E432C;
+    --accent:#C29A5F; --accent-soft:#3A2F1C; --ruby:#C7A268;
+    --side:#12100A; --side-fg:#EAE0CC; --side-dim:#9B8D72;
+  }
+  [data-theme="chestnut"] {
+    --paper:#181209; --panel:#221A11; --panel2:#2C2217; --panel3:#382B1D;
+    --ink:#EFE2D1; --ink2:#D6C4AE; --muted:#A08A70; --line:#3A2C1E; --line2:#4D3B27;
+    --accent:#B0764C; --accent-soft:#332214; --ruby:#C08B58;
+    --side:#100B06; --side-fg:#EADCC8; --side-dim:#97805F;
+  }
+  [data-theme="ume"] {
+    --paper:#1B1215; --panel:#25181C; --panel2:#2F2026; --panel3:#3C2A31;
+    --ink:#F1E0E2; --ink2:#D9BFC4; --muted:#A9848C; --line:#40282E; --line2:#553840;
+    --accent:#CE7484; --accent-soft:#3C222A; --ruby:#D192A2;
+    --side:#120C0F; --side-fg:#EDDADD; --side-dim:#9B7883;
+  }
+  [data-theme="matcha"] {
+    --paper:#151710; --panel:#1E2117; --panel2:#272B1E; --panel3:#323826;
+    --ink:#E9EDD9; --ink2:#CED4B8; --muted:#96A07A; --line:#31361F; --line2:#424A2B;
+    --accent:#93A96D; --accent-soft:#2A311D; --ruby:#A4B77E;
+    --side:#0E100A; --side-fg:#E4E9D0; --side-dim:#8B9670;
+  }
+  [data-theme="ajisai"] {
+    --paper:#171218; --panel:#201822; --panel2:#2A202D; --panel3:#362A3A;
+    --ink:#EDE2EF; --ink2:#D3C2DB; --muted:#9C8AA6; --line:#352839; --line2:#48364D;
+    --accent:#A383B8; --accent-soft:#2C2133; --ruby:#B294C8;
+    --side:#100B12; --side-fg:#E8DCEB; --side-dim:#937DA1;
+  }
+}
+
+/* 设置页：配色选择器 */
+.theme-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.theme-chip {
+  display: flex; align-items: center; gap: 10px; cursor: pointer;
+  border: 1.5px solid var(--line2); background: var(--panel); color: var(--ink);
+  border-radius: 12px; padding: 10px 14px; font-family: var(--font-ui); font-size: .88rem; font-weight: 600;
+}
+.theme-chip:hover { border-color: var(--accent); }
+.theme-chip.active { border-color: var(--accent); background: var(--accent-soft); }
+.theme-chip .dots { display: flex; gap: 4px; }
+.theme-chip .dots i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); }
