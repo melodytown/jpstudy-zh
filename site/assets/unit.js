@@ -1,7 +1,7 @@
 // 课详情（路由视图）
 // 版式 1:1 对齐参考站 lesson 页：面包屑 → 黄导语 → 词汇表(四列) → 精读(对话式) →
 // 语法框 → 提示框 → 生活任务卡 → 练习(6 题型引擎, ≥70% 达标) → 底部导航
-import { el, getJSON, rubySpan, audioBtn, toast, speak } from "./lib.js";
+import { el, getJSON, rubySpan, audioBtn, toast, speak, furiganaToRuby } from "./lib.js";
 import {
   ensureUnitCards, completedUnits, unitProgress, saveScore, markTask, PASS_SCORE,
 } from "./srs.js";
@@ -211,10 +211,4 @@ export async function render(view, { id = "u001" }) {
 // 完成/打卡后刷新侧栏到期徽标（app.js 挂在 window 上）
 function updateBadges() {
   window.__updateDue?.();
-}
-
-// OpenJLPT 的注音格式：{漢字|かんじ}
-function furiganaToRuby(s) {
-  const esc = (x) => x.replace(/&/g, "\u0026amp;").replace(/</g, "\u0026lt;");
-  return esc(s).replace(/\{([^|{}]+)\|([^}]+)\}/g, "<ruby>$1<rt>$2</rt></ruby>");
 }

@@ -1,7 +1,7 @@
 // SRS：ts-fsrs + IndexedDB
 // 卡片 id = 词 id；每张卡只在"用户完成某课"时入库，避免一次性塞进 10645 张。
 import { fsrs, generatorParameters, Rating, createEmptyCard } from "../vendor/ts-fsrs.js";
-import { idbAll, idbPut, idbBulkPut, idbGet } from "./lib.js";
+import { idbAll, idbPut, idbBulkPut, idbGet, idbClear } from "./lib.js";
 
 const scheduler = fsrs(generatorParameters({ enable_fuzz: true, enable_short_term: true }));
 
@@ -138,4 +138,8 @@ export async function importProgress(text) {
   await idbBulkPut("cards", data.cards);
   await idbBulkPut("units", data.units ?? []);
   return data.cards.length;
+}
+
+export async function clearProgress() {
+  for (const s of ["cards", "units", "logs"]) await idbClear(s);
 }

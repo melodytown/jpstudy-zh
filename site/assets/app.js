@@ -10,12 +10,18 @@ const ROUTES = [
   { re: /^#\/review$/, nav: "review", title: "日本語 · 复习", load: () => import("./review.js") },
   { re: /^#\/kana$/, nav: "", title: "日本語 · 五十音", load: () => import("./kana.js") },
   { re: /^#\/about$/, nav: "", title: "日本語 · 关于", load: () => import("./about.js") },
+  { re: /^#\/favorites$/, nav: "favorites", title: "日本語 · 收藏", load: () => import("./favorites.js") },
+  { re: /^#\/grammar$/, nav: "grammar", title: "日本語 · 语法手册", load: () => import("./grammar.js") },
+  { re: /^#\/grammar\/([\w-]+)$/, nav: "grammar", title: "日本語 · 语法手册", load: () => import("./grammar.js"), args: (m) => ({ id: m[1] }) },
+  { re: /^#\/listening$/, nav: "listening", title: "日本語 · 听力库", load: () => import("./listening.js") },
+  { re: /^#\/reading$/, nav: "reading", title: "日本語 · 阅读库", load: () => import("./reading.js") },
+  { re: /^#\/search$/, nav: "search", title: "日本語 · 检索", load: () => import("./search.js") },
+  { re: /^#\/settings$/, nav: "settings", title: "日本語 · 设置", load: () => import("./settings.js") },
 ];
 
-// 尚未开通的视图（收藏/对话/语法/听力/阅读/检索/设置）——外壳先行，视图随后补齐
+// 尚未开通的视图（AI 对话后置，见方案 D3）
 const PLACEHOLDER = {
-  favorites: "收藏", chat: "对话", grammar: "语法手册",
-  listening: "听力", reading: "阅读", search: "检索", settings: "设置",
+  chat: "对话",
 };
 
 let cleanup = null;

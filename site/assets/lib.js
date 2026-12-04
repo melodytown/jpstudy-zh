@@ -50,6 +50,12 @@ export function rubySpan(ruby, cls = "ja") {
   return span;
 }
 
+// OpenJLPT 的注音格式：{漢字|かんじ} → ruby HTML
+export function furiganaToRuby(s) {
+  const esc = (x) => x.replace(/&/g, "\u0026amp;").replace(/</g, "\u0026lt;");
+  return esc(s).replace(/\{([^|{}]+)\|([^}]+)\}/g, "<ruby>$1<rt>$2</rt></ruby>");
+}
+
 let audioEl = null;
 export function playAudio(file) {
   if (!file) return;
@@ -120,6 +126,15 @@ export async function idbBulkPut(store, values) {
   });
 }
 
+export async function idbClear(store) {
+  const d = await db();
+  return new Promise((resolve, reject) => {
+    const req = d.transaction(store, "readwrite").objectStore(store).clear();
+    req.onsuccess = () => resolve(true);
+    req.onerror = () => reject(req.error);
+  });
+}
+
 export const qs = (k) => new URLSearchParams(location.search).get(k);
 export const today = () => new Date().toISOString().slice(0, 10);
 
@@ -166,12 +181,14 @@ if (typeof document !== "undefined") {
 export function japaneseVoice() {
   if (typeof speechSynthesis === "undefined") return null;
   const voices = speechSynthesis.getVoices() || [];
-  return voices.find((v) => /^ja([-_]|$)/i.test(v.lang)) || null;
+  const ja = voices.filter((v) => /^ja([-_]|$)/i.test(v.lang));
+  const prefer = localStorage.getItem("ttsVoice"); // 设置页选定的音色
+  return ja.find((v) => v.name === prefer) ?? ja[0] ?? null;
 }
 
 export const TTS_HINT = "系统里没有日语语音：设置 → 时间和语言 → 语言 → 添加「日本語」并勾选「语音」";
 
-export function speak(text, { rate = 0.9 } = {}) {
+export function speak(text, { rate } = {}) {
   if (!text) return false;
   if (typeof speechSynthesis === "undefined") {
     toast("这个浏览器不支持语音合成");
@@ -182,10 +199,11 @@ export function speak(text, { rate = 0.9 } = {}) {
     toast(TTS_HINT);
     return false;
   }
+  const r = rate ?? (Number(localStorage.getItem("ttsRate")) || 0.9); // 设置页可调
   const u = new SpeechSynthesisUtterance(text);
   u.lang = voice.lang;
   u.voice = voice;
-  u.rate = rate;
+  u.rate = r;
   speechSynthesis.cancel();
   speechSynthesis.speak(u);
   return true;

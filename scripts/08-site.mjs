@@ -100,8 +100,11 @@ for (const base of YOUON) for (const small of "ゃゅょ") push("拗音", base +
 fs.writeFileSync(path.join(OUT, "kana.json"), JSON.stringify(kana));
 
 // ---------- 词表精简版（点击查词用） ----------
+// u = 首次教这个词的单元：检索结果与阅读点词跳转用
+const wordUnit = new Map();
+for (const u of units) for (const id of u.newWordIds ?? []) if (!wordUnit.has(id)) wordUnit.set(id, u.id);
 const wordsLite = words.map((w) => ({
-  i: w.id, w: w.w, r: w.r, z: w.zh, p: w.pitch, a: w.audio, l: w.level,
+  i: w.id, w: w.w, r: w.r, z: w.zh, p: w.pitch, a: audioOf(w.audio), l: w.level, u: wordUnit.get(w.id) ?? null,
   k: w.pos?.isVerb ? `v${w.pos.verbGroup ?? ""}` : w.pos?.adj ? `adj-${w.pos.adj}` : w.pos?.isNoun ? "n" : "",
   d: w.difficulty,
 }));
@@ -237,6 +240,9 @@ function buildDrills(unit) {
 
 // ---------- 单元页数据 ----------
 const index = [];
+const grammarList = [];   // 语法手册（去重，按课程首次出现顺序）
+const gSeen = new Set();
+const listeningItems = []; // 听力库（每单元 2 题选择 + 2 题听写）
 const MAX_SENT_WORDS = 900;
 
 for (const u of units) {
@@ -271,6 +277,28 @@ for (const u of units) {
 
   fs.writeFileSync(path.join(OUT, "units", `${u.id}.json`), JSON.stringify(unitData));
 
+  for (const g of unitData.grammar) {
+    if (gSeen.has(g.id)) continue;
+    gSeen.add(g.id);
+    grammarList.push({
+      id: g.id, pattern: g.pattern, formation: g.formation, meaningEn: g.meaningEn,
+      tags: g.tags, notes: g.notes, zh: g.zh, examples: g.examples,
+      unitId: u.id, level: u.level,
+    });
+  }
+  unitData.drills.filter((d) => d.type === "listen").slice(0, 2).forEach((d, k) => {
+    listeningItems.push({
+      id: `${u.id}q${k}`, unitId: u.id, level: u.level, type: "quiz",
+      text: d.text, ruby: d.ruby, options: d.options, answer: d.answer,
+    });
+  });
+  unitData.sentences.filter((s) => s.ja && s.ja.length >= 5 && s.ja.length <= 30 && s.zh).slice(0, 2).forEach((s, k) => {
+    listeningItems.push({
+      id: `${u.id}d${k}`, unitId: u.id, level: u.level, type: "dictation",
+      text: s.ja, ruby: s.ruby, zh: s.zh, audio: s.audio,
+    });
+  });
+
   index.push({
     id: u.id, level: u.level, stage: u.stage, n: u.index,
     g: u.grammarPatterns, wc: ws.length, sc: sentences.length,
@@ -278,6 +306,9 @@ for (const u of units) {
   });
 }
 fs.writeFileSync(path.join(OUT, "index.json"), JSON.stringify(index));
+// ---------- 语法手册 + 听力库 ----------
+fs.writeFileSync(path.join(OUT, "grammar.json"), JSON.stringify(grammarList));
+fs.writeFileSync(path.join(OUT, "listening.json"), JSON.stringify(listeningItems));
 
 // ---------- 媒体 ----------
 // --no-media：确定性门禁（check-determinism）用，只验 data 产物，跳过音频大拷贝
@@ -297,6 +328,8 @@ console.log(JSON.stringify({
   units: index.length,
   unitJsonAvgKB: +(totalBytes / index.length / 1024).toFixed(1),
   drillsTotal: units.reduce((n, u) => n + buildDrillsCount(u), 0),
+  grammar: grammarList.length,
+  listening: listeningItems.length,
   mediaCopied: fs.existsSync(mediaDst),
 }, null, 2));
 
