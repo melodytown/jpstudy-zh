@@ -1,7 +1,7 @@
 // 首页（路由视图）：start-card（自动定位下一课）+ hero-row（每日一词 / 课程地图）+ 探索胶囊
 // 版式 1:1 对齐参考站 home 页
 import { el, getJSON, toast, speak, playAudio } from "./lib.js";
-import { stats, completedUnits, unitProgress, exportProgress, importProgress } from "./srs.js";
+import { stats, completedUnits, unitProgress, exportProgress, importProgress, NEW_PER_SESSION } from "./srs.js";
 
 const LEVEL_NAME = { N5: "N5 · 入门", N4: "N4 · 基础", N3: "N3 · 中级", N2: "N2 · 中上", N1: "N1 · 高级" };
 
@@ -22,14 +22,15 @@ export async function render(view) {
   view.classList.add("home-view"); // 首页铺满视口，三模块放大
 
   // —— start-card：继续学习 ——
+  const dueTotal = st.due + Math.min(st.fresh, NEW_PER_SESSION); // 与侧栏徽标同口径
   const start = el("div", { class: "start-card card" },
-    el("div", { class: "kicker" }, "WEITER · 继续学习"),
+    el("div", { class: "kicker" }, "つづきから · 继续学习"),
     el("h1", { class: "page" }, `${next.id} · ${(next.g.join(" / ") || "词汇课").slice(0, 30)}`),
     el("div", { class: "dim" },
       `已学 ${done.size}/${index.length} 课 · 卡片 ${st.total} 张（待复习 ${st.due} / 未学 ${st.fresh}）`),
     el("div", { class: "row", style: "margin-top:16px" },
       el("a", { class: "btn primary", href: `#/unit/${next.id}` }, "开始学 →"),
-      el("a", { class: "btn", href: "#/review" }, `去复习${st.due ? `（${st.due}）` : ""}`),
+      el("a", { class: "btn", href: "#/review" }, `去复习${dueTotal ? `（${dueTotal}）` : ""}`),
       el("a", { class: "btn", href: "#/kana" }, "五十音"),
     ),
   );
@@ -38,7 +39,7 @@ export async function render(view) {
   // —— hero-row：每日一词 + 课程地图 ——
   const w = wordOfTheDay(wordsLite);
   const wort = el("div", { class: "wort-card card" },
-    el("div", { class: "kicker" }, "每日一词 · WORT DES TAGES"),
+    el("div", { class: "kicker" }, "每日一词 · 今日のことば"),
     el("div", { class: "wbig jp" }, w.w),
     el("div", { class: "wread" }, [w.r, w.p].filter(Boolean).join(" · ")),
     el("div", { class: "wzh" }, w.z),
@@ -51,7 +52,7 @@ export async function render(view) {
   );
 
   const map = el("div", { class: "map-card card" },
-    el("div", { class: "kicker" }, "课程地图 · KARTE"),
+    el("div", { class: "kicker" }, "课程地图 · コースマップ"),
     el("div", { class: "map-total jp" }, `${done.size} / ${index.length}`),
     el("div", { class: "dim small" }, "已完成课时 · 点行进入课程页"),
   );

@@ -35,7 +35,8 @@ export async function allCards() {
 
 export async function dueCards(now = new Date()) {
   const cards = await allCards();
-  return cards.filter((c) => new Date(c.card.due) <= now).sort((a, b) => new Date(a.card.due) - new Date(b.card.due));
+  // 只算已学过的到期卡；新卡（state=0）的 due 就是创建时刻，混进来会让队列重复引入
+  return cards.filter((c) => c.card.state !== 0 && new Date(c.card.due) <= now).sort((a, b) => new Date(a.card.due) - new Date(b.card.due));
 }
 
 export async function newCards() {
@@ -73,7 +74,7 @@ export async function stats() {
   const cards = await allCards();
   const now = new Date();
   const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const due = cards.filter((c) => new Date(c.card.due) <= now).length;
+  const due = cards.filter((c) => c.card.state !== 0 && new Date(c.card.due) <= now).length;
   const fresh = cards.filter((c) => c.card.state === 0).length;
   const learned = cards.filter((c) => c.card.state !== 0).length;
   const reviewedToday = cards.filter((c) => c.lastReview && new Date(c.lastReview) >= dayStart).length;
@@ -87,6 +88,7 @@ export async function completedUnits() {
 
 // ---------- 课程进度（练习得分 / 70% 达标 / 生活任务打卡） ----------
 export const PASS_SCORE = 70;
+export const NEW_PER_SESSION = 10; // 每轮引入新卡上限（复习队列与待复习徽标同口径）
 const progressKey = (unitId) => `progress:${unitId}`;
 const taskKey = (unitId) => `task:${unitId}`;
 

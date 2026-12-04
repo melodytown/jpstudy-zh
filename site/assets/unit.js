@@ -70,7 +70,7 @@ export async function render(view, { id = "u001" }) {
     `学完你将能读懂与「${unit.words.slice(0, 3).map((w) => w.w).join("、")}」有关的句子；练习 ≥${PASS_SCORE}% 达标。`));
 
   // —— 1. 新词：四列词汇表 ——
-  view.append(secTitle(1, "新词", "Wortschatz"));
+  view.append(secTitle(1, "新词", "たんご"));
   const table = el("table", { class: "vocab-table" });
   table.append(el("tr", {},
     el("th", {}, "词"), el("th", {}, "释义"), el("th", {}, "例句"), el("th", {}, "朗读")));
@@ -96,7 +96,7 @@ export async function render(view, { id = "u001" }) {
   view.append(el("div", { class: "card", style: "padding:8px 12px" }, table));
 
   // —— 2. 精读：对话式行（交替底色，1:1 参考站 .dialogue/.dline） ——
-  view.append(secTitle(2, "精读", "Text"));
+  view.append(secTitle(2, "精读", "ほんぶん"));
   const dialog = el("div", { class: "dialogue card" });
   unit.sentences.forEach((s, k) => {
     dialog.append(el("div", { class: `dline ${k % 2 ? "b" : "a"}` },
@@ -116,7 +116,7 @@ export async function render(view, { id = "u001" }) {
   view.append(dialog);
 
   // —— 3. 语法框 ——
-  view.append(secTitle(3, "语法", "Grammatik"));
+  view.append(secTitle(3, "语法", "ぶんぽう"));
   const gbox = el("div", { class: "card grammar-box" });
   if (!unit.grammar.length) {
     gbox.append(el("div", { class: "dim" }, "这一带的语法已经教完，剩下的是按难度推进的词汇课。"));
@@ -146,14 +146,14 @@ export async function render(view, { id = "u001" }) {
     if (tips.length >= 3) break;
   }
   if (tips.length) {
-    view.append(secTitle(4, "提示", "Tipp"));
+    view.append(secTitle(4, "提示", "ワンポイント"));
     view.append(el("div", { class: "tip-box card" }, tips.slice(0, 3).map((t) => el("div", {}, t))));
   }
 
   // —— 5. 生活任务 ——
-  view.append(secTitle(tips.length ? 5 : 4, "生活任务", "Aufgabe"));
+  view.append(secTitle(tips.length ? 5 : 4, "生活任务", "チャレンジ"));
   const taskBox = el("div", { class: "task-box card" },
-    el("div", { class: "kicker" }, "REAL-LIFE TASK"),
+    el("div", { class: "kicker" }, "チャレンジ"),
     el("h3", {}, "把今天学的用进生活"),
     el("p", {}, taskText(unit)),
   );
@@ -169,7 +169,7 @@ export async function render(view, { id = "u001" }) {
   view.append(taskBox);
 
   // —— 6. 练习（6 题型引擎） ——
-  const exSec = secTitle(tips.length ? 6 : 5, "练习", "Übungen");
+  const exSec = secTitle(tips.length ? 6 : 5, "练习", "れんしゅう");
   view.append(exSec);
   const exHost = el("div", {});
   const exIntro = el("div", { class: "card" },

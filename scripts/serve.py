@@ -23,5 +23,6 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     with http.server.ThreadingHTTPServer(("127.0.0.1", PORT), NoCacheHandler) as httpd:
-        print(f"jpstudy 开发服务：http://127.0.0.1:{PORT}  （Cache-Control: no-store）")
+        print(f"jpstudy 开发服务：http://localhost:{PORT}  （Cache-Control: no-store）")
+        print("提示：学习进度按 origin 隔离，请固定用 localhost 访问（换 127.0.0.1 等于换一套进度）")
         httpd.serve_forever()

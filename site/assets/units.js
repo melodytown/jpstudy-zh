@@ -14,7 +14,7 @@ export async function render(view) {
 
   view.textContent = "";
   view.append(
-    el("div", { class: "kicker" }, "KURS · 课程"),
+    el("div", { class: "kicker" }, "コース · 课程"),
     el("h1", { class: "page" }, "课程地图"),
     el("div", { class: "dim", style: "margin-bottom:18px" },
       `${index.length} 个单元 · N5 → N1 从易到难 · 未学完的下一课是 ${next.id}`),

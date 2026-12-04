@@ -1,7 +1,7 @@
 // SPA 路由壳：hash 路由 + 共用侧栏/tabbar 外壳
 // 结构对齐参考站 js/app.js 的路由模式（ROUTES 正则表 + 视图容器 + 导航高亮 + 到期徽标）
 import { $, $$, el } from "./lib.js";
-import { stats } from "./srs.js";
+import { stats, NEW_PER_SESSION } from "./srs.js";
 
 const ROUTES = [
   { re: /^#\/$/, nav: "home", title: "日本語 · 课程", load: () => import("./home.js") },
@@ -74,15 +74,19 @@ function highlightNav(key) {
   }
 }
 
-// 到期徽标：复习入口显示今日待复习数
-async function updateDue() {
+// 待复习徽标：与复习页「剩余」同口径——到期卡 + 本轮新卡额度；复习中传入实时剩余数
+async function updateDue(explicit) {
   try {
-    const st = await stats();
+    let n = explicit;
+    if (n == null) {
+      const st = await stats();
+      n = st.due + Math.min(st.fresh, NEW_PER_SESSION);
+    }
     for (const id of ["nav-due", "tab-due"]) {
       const badge = document.getElementById(id);
       if (!badge) continue;
-      badge.hidden = !st.due;
-      badge.textContent = st.due || "";
+      badge.hidden = !n;
+      badge.textContent = n || "";
     }
   } catch {}
 }
