@@ -82,7 +82,46 @@ export async function stats() {
 
 export async function completedUnits() {
   const rows = await idbAll("units");
-  return new Set(rows.map((r) => r.id));
+  return new Set(rows.filter((r) => r.doneAt).map((r) => r.id));
+}
+
+// ---------- 课程进度（练习得分 / 70% 达标 / 生活任务打卡） ----------
+export const PASS_SCORE = 70;
+const progressKey = (unitId) => `progress:${unitId}`;
+const taskKey = (unitId) => `task:${unitId}`;
+
+export async function saveScore(unitId, pct) {
+  const prev = (await idbGet("units", progressKey(unitId))) ?? { id: progressKey(unitId), unitId };
+  prev.attempts = (prev.attempts ?? 0) + 1;
+  prev.lastScore = pct;
+  prev.best = Math.max(prev.best ?? 0, pct);
+  prev.passed = !!(prev.passed || pct >= PASS_SCORE);
+  prev.at = new Date().toISOString();
+  await idbPut("units", prev);
+  return prev;
+}
+
+export async function markTask(unitId, done = true) {
+  await idbPut("units", { id: taskKey(unitId), unitId, taskDone: done, at: new Date().toISOString() });
+}
+
+/** 单元进度表：id → { done, best, attempts, lastScore, passed, taskDone } */
+export async function unitProgress() {
+  const rows = await idbAll("units");
+  const map = new Map();
+  const get = (id) => {
+    if (!map.has(id)) map.set(id, {});
+    return map.get(id);
+  };
+  for (const r of rows) {
+    if (r.doneAt) get(r.id).done = true;
+    else if (r.unitId && r.id === progressKey(r.unitId)) {
+      Object.assign(get(r.unitId), { best: r.best, attempts: r.attempts, lastScore: r.lastScore, passed: r.passed });
+    } else if (r.unitId && r.id === taskKey(r.unitId)) {
+      Object.assign(get(r.unitId), { taskDone: r.taskDone });
+    }
+  }
+  return map;
 }
 
 export async function exportProgress() {

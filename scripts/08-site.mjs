@@ -169,6 +169,69 @@ function buildDrills(unit) {
   for (const s of unit.sentences.slice(0, 4)) {
     drills.push({ type: "zh2ja", zh: s.zh, ja: s.ja, ruby: fixRuby(s.ruby, s.ja) });
   }
+
+  // 4) 排序题：把打乱的词排回句子（只选切词能完整还原的短句）
+  let p = 0;
+  for (const s of unit.sentences) {
+    if (p >= 2) break;
+    const toks = segment(s.ja).map((t) => t.s);
+    if (toks.length < 3 || toks.length > 7 || new Set(toks).size < 3) continue;
+    if (toks.join("") !== s.ja) continue; // 切词必须无损还原，否则跳过
+    const seed = hashSeed(`order|${unit.id}|${s.ja}`);
+    let words = shuffleWith(seed, toks);
+    if (words.join("") === s.ja) words = [...toks.slice(1), toks[0]]; // 打乱撞原序就强制轮转，避免送分题
+    drills.push({
+      type: "order",
+      zh: s.zh,
+      ruby: fixRuby(s.ruby, s.ja),
+      words,
+      answer: s.ja,
+    });
+    p++;
+  }
+
+  // 5) 配对题：本课新词 ↔ 中文义
+  {
+    const seed = hashSeed(`match|${unit.id}`);
+    const pairs = shuffleWith(seed, ws.filter((w) => w.zh && w.w)).slice(0, 5).map((w) => [w.w, w.zh]);
+    if (pairs.length >= 3) drills.push({ type: "match", pairs });
+  }
+
+  // 6) 听力题：听 TTS 选中文义（干扰项取自本课其他句子）
+  let q = 0;
+  for (const s of unit.sentences) {
+    if (q >= 2) break;
+    if (!s.ja || s.ja.length > 30 || !s.zh) continue;
+    const others = unit.sentences.filter((t) => t.zh && t.zh !== s.zh);
+    if (others.length < 3) continue;
+    const seed = hashSeed(`listen|${unit.id}|${s.ja}`);
+    const distract = [];
+    const seen = new Set([s.zh]);
+    for (const t of shuffleWith(seed, others)) {
+      if (seen.has(t.zh)) continue;
+      seen.add(t.zh);
+      distract.push(t.zh);
+      if (distract.length === 3) break;
+    }
+    if (distract.length < 3) continue;
+    drills.push({
+      type: "listen",
+      text: s.ja,
+      ruby: fixRuby(s.ruby, s.ja),
+      options: shuffleWith(seed ^ 0x9e3779b9, [s.zh, ...distract]),
+      answer: s.zh,
+    });
+    q++;
+  }
+
+  // 7) 跟读题：拿一句本课短句跟读（浏览器语音识别，不支持时自评）
+  {
+    const cands = unit.sentences.filter((s) => s.ja && s.ja.length >= 4 && s.ja.length <= 24);
+    if (cands.length) {
+      const s = shuffleWith(hashSeed(`speak|${unit.id}`), cands)[0];
+      drills.push({ type: "speak", text: s.ja, ruby: fixRuby(s.ruby, s.ja), zh: s.zh });
+    }
+  }
   return drills;
 }
 
@@ -238,6 +301,5 @@ console.log(JSON.stringify({
 }, null, 2));
 
 function buildDrillsCount(u) {
-  const ws = u.newWordIds.map((id) => byId.get(id)).filter(Boolean);
-  return Math.min(5, ws.filter((w) => w.pos?.isVerb || w.pos?.adj === "i").length) + Math.min(4, u.sentences.length) + Math.min(4, u.sentences.length);
+  return buildDrills(u).length;
 }

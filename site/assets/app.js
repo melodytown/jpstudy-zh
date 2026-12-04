@@ -5,7 +5,7 @@ import { stats } from "./srs.js";
 
 const ROUTES = [
   { re: /^#\/$/, nav: "home", title: "日本語 · 课程", load: () => import("./home.js") },
-  { re: /^#\/units$/, nav: "units", title: "日本語 · 课程", load: () => import("./home.js") },
+  { re: /^#\/units$/, nav: "units", title: "日本語 · 课程地图", load: () => import("./units.js") },
   { re: /^#\/unit\/(u\d+)$/, nav: "units", title: (m) => `日本語 · ${m[1]}`, load: () => import("./unit.js"), args: (m) => ({ id: m[1] }) },
   { re: /^#\/review$/, nav: "review", title: "日本語 · 复习", load: () => import("./review.js") },
   { re: /^#\/kana$/, nav: "", title: "日本語 · 五十音", load: () => import("./kana.js") },
@@ -96,5 +96,6 @@ sheet?.addEventListener("click", (e) => {
 });
 
 window.addEventListener("hashchange", () => { router(); updateDue(); });
+window.__updateDue = updateDue; // 单元页完成/打卡后刷新徽标
 router();
 updateDue();

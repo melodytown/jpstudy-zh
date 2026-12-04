@@ -22,7 +22,7 @@
     "data:site": "node scripts/08-site.mjs",
     "s1": "npm run data:site",
     "exe": "bash desktop/build.sh",
-    "serve": "python -m http.server 8080 --directory site",
+    "serve": "python scripts/serve.py",
     "package": "bash desktop/package.sh",
     "version": "python desktop/app.py --version",
     "media:all": "node scripts/07-media.mjs --stage=5",

@@ -1,53 +1,83 @@
-// 首页：课程目录 + 进度 + 今日复习（路由视图）
-import { el, getJSON, toast } from "./lib.js";
-import { stats, completedUnits, exportProgress, importProgress } from "./srs.js";
+// 首页（路由视图）：start-card（自动定位下一课）+ hero-row（每日一词 / 课程地图）+ 探索胶囊
+// 版式 1:1 对齐参考站 home 页
+import { el, getJSON, toast, speak, playAudio } from "./lib.js";
+import { stats, completedUnits, unitProgress, exportProgress, importProgress } from "./srs.js";
 
 const LEVEL_NAME = { N5: "N5 · 入门", N4: "N4 · 基础", N3: "N3 · 中级", N2: "N2 · 中上", N1: "N1 · 高级" };
 
-export async function render(view) {
-  const [index, done, st] = await Promise.all([getJSON("data/index.json"), completedUnits(), stats()]);
+// 每日一词：按日期确定性选取（一天一词，不刷新不变）
+function wordOfTheDay(words) {
+  const today = new Date().toISOString().slice(0, 10);
+  let h = 2166136261 >>> 0;
+  for (const c of today) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return words[(h >>> 0) % words.length];
+}
 
+export async function render(view) {
+  const [index, done, st, prog, wordsLite] = await Promise.all([
+    getJSON("data/index.json"), completedUnits(), stats(), unitProgress(), getJSON("data/words-lite.json"),
+  ]);
   const next = index.find((u) => !done.has(u.id)) ?? index[0];
   view.textContent = "";
+  view.classList.add("home-view"); // 首页铺满视口，三模块放大
 
-  const top = el("div", { class: "card" },
-    el("div", { class: "row" },
-      el("div", {},
-        el("h1", {}, "继续学习"),
-        el("div", { class: "dim small" },
-          `已学 ${done.size}/${index.length} 课 · 卡片 ${st.total} 张（待复习 ${st.due} / 未学 ${st.fresh}）`),
-      ),
-      el("div", { class: "spacer" }),
-      el("a", { class: "btn primary", href: `#/unit/${next.id}` }, `${next.id} ${next.g.join(" / ")}`),
-    ),
-    el("div", { class: "row", style: "margin-top:10px" },
+  // —— start-card：继续学习 ——
+  const start = el("div", { class: "start-card card" },
+    el("div", { class: "kicker" }, "WEITER · 继续学习"),
+    el("h1", { class: "page" }, `${next.id} · ${(next.g.join(" / ") || "词汇课").slice(0, 30)}`),
+    el("div", { class: "dim" },
+      `已学 ${done.size}/${index.length} 课 · 卡片 ${st.total} 张（待复习 ${st.due} / 未学 ${st.fresh}）`),
+    el("div", { class: "row", style: "margin-top:16px" },
+      el("a", { class: "btn primary", href: `#/unit/${next.id}` }, "开始学 →"),
       el("a", { class: "btn", href: "#/review" }, `去复习${st.due ? `（${st.due}）` : ""}`),
       el("a", { class: "btn", href: "#/kana" }, "五十音"),
-      el("button", { onclick: () => backup() }, "导出进度"),
-      el("button", { onclick: () => restore() }, "导入进度"),
     ),
   );
-  view.append(top);
+  view.append(start);
 
+  // —— hero-row：每日一词 + 课程地图 ——
+  const w = wordOfTheDay(wordsLite);
+  const wort = el("div", { class: "wort-card card" },
+    el("div", { class: "kicker" }, "每日一词 · WORT DES TAGES"),
+    el("div", { class: "wbig jp" }, w.w),
+    el("div", { class: "wread" }, [w.r, w.p].filter(Boolean).join(" · ")),
+    el("div", { class: "wzh" }, w.z),
+    el("div", { class: "row", style: "margin-top:12px" },
+      w.a
+        ? el("button", { class: "play", onclick: () => playAudio(w.a) }, "▶")
+        : el("button", { class: "play", onclick: () => speak(w.w) }, "🗣"),
+      el("button", { class: "play", onclick: () => speak(w.r || w.w, { rate: 0.6 }) }, "🐢"),
+    ),
+  );
+
+  const map = el("div", { class: "map-card card" },
+    el("div", { class: "kicker" }, "课程地图 · KARTE"),
+    el("div", { class: "map-total jp" }, `${done.size} / ${index.length}`),
+    el("div", { class: "dim small" }, "已完成课时 · 点行进入课程页"),
+  );
   for (const level of ["N5", "N4", "N3", "N2", "N1"]) {
     const us = index.filter((u) => u.level === level);
     if (!us.length) continue;
     const finished = us.filter((u) => done.has(u.id)).length;
-
-    const section = el("section", {},
-      el("h2", {}, `${LEVEL_NAME[level]}　`,
-        el("span", { class: "dim small" }, `${finished}/${us.length} 课`)),
-      el("progress", { value: finished, max: us.length }),
-      el("div", { class: "grid units", style: "margin-top:12px" },
-        us.map((u) =>
-          el("a", { class: `unitcell${done.has(u.id) ? " done" : ""}`, href: `#/unit/${u.id}` },
-            el("div", { class: "id" }, `${u.id}${done.has(u.id) ? " ✓" : ""}`),
-            el("div", {}, u.g.join(" / ").slice(0, 40)),
-            el("div", { class: "dim small" }, `${u.first}…`),
-          ))),
-    );
-    view.append(section);
+    const passed = us.filter((u) => prog.get(u.id)?.passed).length;
+    map.append(el("a", { class: "map-row", href: "#/units" },
+      el("span", { class: "ml" }, LEVEL_NAME[level]),
+      el("span", { class: "mbar" }, el("i", { style: `width:${Math.round((finished / us.length) * 100)}%` })),
+      el("span", { class: "mc" }, `${finished}/${us.length}`),
+      passed ? el("span", { class: "badge ok" }, `达标 ${passed}`) : null,
+    ));
   }
+  view.append(el("div", { class: "hero-row" }, wort, map));
+
+  // —— 探索胶囊 ——
+  view.append(el("div", { class: "explore-row" },
+    el("a", { class: "explore-chip", href: "#/units" }, "全部课程"),
+    el("a", { class: "explore-chip", href: "#/review" }, "复习"),
+    el("a", { class: "explore-chip", href: "#/kana" }, "五十音"),
+    el("a", { class: "explore-chip", href: "#/about" }, "关于"),
+    el("button", { class: "explore-chip", onclick: () => backup() }, "导出进度"),
+    el("button", { class: "explore-chip", onclick: () => restore() }, "导入进度"),
+  ));
 }
 
 async function backup() {

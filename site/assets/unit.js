@@ -1,203 +1,220 @@
-// 单元页：新词 → 精读 → 操练 → 语法参考 → 完成本课（路由视图）
-import { el, getJSON, rubySpan, audioBtn, toast, speak, japaneseVoice } from "./lib.js";
-import { ensureUnitCards, completedUnits } from "./srs.js";
+// 课详情（路由视图）
+// 版式 1:1 对齐参考站 lesson 页：面包屑 → 黄导语 → 词汇表(四列) → 精读(对话式) →
+// 语法框 → 提示框 → 生活任务卡 → 练习(6 题型引擎, ≥70% 达标) → 底部导航
+import { el, getJSON, rubySpan, audioBtn, toast, speak } from "./lib.js";
+import {
+  ensureUnitCards, completedUnits, unitProgress, saveScore, markTask, PASS_SCORE,
+} from "./srs.js";
+import { runExercises } from "./exercises.js";
 
-function sectionTitle(t, hint) {
-  return el("h2", {}, t, hint ? el("span", { class: "dim small" }, `　${hint}`) : null);
+// 词性 chip：按「・」首段归类（名/代 → 名，*動 → 动，*形/連体 → 形，其余中性）
+function posChip(pos) {
+  const head = String(pos ?? "").split("・")[0];
+  const cls = /[動]/.test(head) ? "v" : /[形]/.test(head) || head === "連体" ? "adj" : /[名代]/.test(head) ? "n" : "other";
+  return el("span", { class: `chip ${cls}` }, String(pos ?? "词").slice(0, 3));
 }
 
-function renderGrammar(g) {
-  const card = el("div", { class: "card" });
-  card.append(
-    el("div", { class: "row" },
-      el("strong", { class: "jp", style: "font-size:18px" }, g.pattern),
-      g.formation ? el("span", { class: "badge" }, `接续：${g.formation}`) : null,
-      ...(g.tags ?? []).map((t) => el("span", { class: "badge" }, t)),
-    ),
+function secTitle(n, zh, de) {
+  return el("div", { class: "sec-title" },
+    el("span", { class: "n" }, String(n)),
+    el("span", {}, zh),
+    el("em", { class: "de" }, ` ${de}`));
+}
+
+function taskText(unit) {
+  const ws = unit.words;
+  const names = ws.slice(0, 3).map((w) => w.w).join("、");
+  const templates = [
+    `用今天的 ${ws.length} 个新词（${names}…）各说或各写一个句子，遇到能用出来的场景就用出来。`,
+    `把今天的 ${ws.length} 个新词讲给（想象中的）朋友听，每个词配一件你今天真实见到的事。`,
+    `找一个今天的场景——吃饭、通课、买东西——在心里用日语描述它，至少用上 3 个本课新词（比如 ${names}）。`,
+  ];
+  return templates[unit.index % templates.length];
+}
+
+export async function render(view, { id = "u001" }) {
+  const [unit, index, prog] = await Promise.all([
+    getJSON(`data/units/${id}.json`),
+    getJSON("data/index.json"),
+    unitProgress(),
+  ]);
+  const pos = index.findIndex((u) => u.id === id);
+  const prev = index[pos - 1];
+  const next = index[pos + 1];
+  const done = (await completedUnits()).has(id);
+  const st = prog.get(id) ?? {};
+
+  const title = unit.grammar.map((g) => g.pattern).join(" / ") || `第 ${unit.index} 课`;
+  document.title = `${unit.id} · ${title}`;
+  view.textContent = "";
+
+  // —— 头部：kicker + 大标题 + 面包屑 ——
+  view.append(
+    el("div", { class: "kicker" }, `UNIT ${unit.id.slice(1)} · STAGE ${unit.stage} · ${unit.level}`),
+    el("h1", { class: "page" }, title),
   );
-  if (g.zh) {
-    if (g.zh.note) card.append(el("p", {}, g.zh.note));
-    if (g.zh.counter?.length) {
-      card.append(el("p", { class: "small" }, el("strong", {}, "反例/陷阱："), el("span", { class: "dim" }, g.zh.counter.join("；"))));
-    }
-  }
-  if (g.meaningEn) card.append(el("p", { class: "dim small" }, g.meaningEn));
-  for (const ex of g.examples ?? []) {
-    card.append(el("div", { class: "sentence" },
-      el("div", { class: "ja jp" }, ex.furigana ? el("span", { html: furiganaToRuby(ex.furigana) }) : ex.ja),
-      ex.en ? el("div", { class: "zh" }, ex.en) : null,
+  const crumb = el("div", { class: "crumb" },
+    el("a", { href: "#/units" }, "课程"), " › ",
+    el("a", { href: "#/units" }, unit.level), " › ",
+    el("span", {}, unit.id),
+    el("div", { class: "spacer" }),
+    done ? el("span", { class: "badge ok" }, "✓ 已完成") : null,
+    st.passed ? el("span", { class: "badge ok" }, `达标 ${st.best}%`) : null,
+    el("span", { class: "badge" }, `新词 ${unit.words.length}`),
+  );
+  view.append(crumb);
+
+  // —— 导语（黄） ——
+  view.append(el("div", { class: "intro" },
+    `本课 ${unit.words.length} 个新词、${unit.grammar.length} 个语法点、${unit.sentences.length} 句精读。`,
+    `学完你将能读懂与「${unit.words.slice(0, 3).map((w) => w.w).join("、")}」有关的句子；练习 ≥${PASS_SCORE}% 达标。`));
+
+  // —— 1. 新词：四列词汇表 ——
+  view.append(secTitle(1, "新词", "Wortschatz"));
+  const table = el("table", { class: "vocab-table" });
+  table.append(el("tr", {},
+    el("th", {}, "词"), el("th", {}, "释义"), el("th", {}, "例句"), el("th", {}, "朗读")));
+  for (const w of unit.words) {
+    const ex = w.ex?.[0];
+    table.append(el("tr", {},
+      el("td", {},
+        el("div", { class: "vw jp" }, w.w, posChip(w.pos)),
+        el("div", { class: "pitch" }, [w.r, w.pitch].filter(Boolean).join(" · ")),
+        w.confusable ? el("span", { class: "badge warn", title: `中文直觉：${w.confusable.zh}` }, "⚠ 同形异义") : null),
+      el("td", {}, w.zh, w.confusable
+        ? el("div", { class: "ex-zh" }, `日语义：${w.confusable.ja}｜中文陷阱：${w.confusable.zh}`)
+        : null),
+      el("td", {}, ex
+        ? el("div", {}, el("span", { class: "jp" }, rubySpan(ex.ruby, "ja")),
+          el("div", { class: "ex-zh" }, ex.zh))
+        : el("span", { class: "ex-zh" }, "—")),
+      el("td", {},
+        w.audio ? audioBtn(w.audio) : el("button", { class: "play", title: "系统语音朗读", onclick: () => speak(w.w) }, "🗣"),
+        el("button", { class: "play", title: "慢速", onclick: () => speak(w.r || w.w, { rate: 0.6 }) }, "🐢")),
     ));
   }
-  return card;
+  view.append(el("div", { class: "card", style: "padding:8px 12px" }, table));
+
+  // —— 2. 精读：对话式行（交替底色，1:1 参考站 .dialogue/.dline） ——
+  view.append(secTitle(2, "精读", "Text"));
+  const dialog = el("div", { class: "dialogue card" });
+  unit.sentences.forEach((s, k) => {
+    dialog.append(el("div", { class: `dline ${k % 2 ? "b" : "a"}` },
+      el("span", { class: "sp" }, String(k + 1).padStart(2, "0")),
+      el("span", {},
+        el("span", { class: "jp" }, rubySpan(s.ruby, "ja")),
+        el("span", { class: "zh" }, s.zh),
+        el("span", { class: "row", style: "margin-top:4px" },
+          s.audio
+            ? audioBtn(s.audio)
+            : el("button", { class: "play", title: "系统语音朗读", onclick: () => speak(s.ja) }, "🗣"),
+          el("button", { class: "play", title: "慢速", onclick: () => speak(s.ja, { rate: 0.6 }) }, "🐢"),
+          s.src === "tatoeba" ? el("span", { class: "badge" }, "Tatoeba") : null),
+      ),
+    ));
+  });
+  view.append(dialog);
+
+  // —— 3. 语法框 ——
+  view.append(secTitle(3, "语法", "Grammatik"));
+  const gbox = el("div", { class: "card grammar-box" });
+  if (!unit.grammar.length) {
+    gbox.append(el("div", { class: "dim" }, "这一带的语法已经教完，剩下的是按难度推进的词汇课。"));
+  }
+  for (const g of unit.grammar) {
+    const ex = g.examples?.[0];
+    gbox.append(
+      el("div", { class: "grow" },
+        el("div", { class: "gpat jp" }, g.pattern),
+        el("div", {}, g.formation ? el("span", { class: "badge" }, `接续：${g.formation}`) : null),
+        el("div", { class: "gex jp" }, ex
+          ? (ex.furigana ? el("span", { html: furiganaToRuby(ex.furigana) }) : ex.ja)
+          : ""),
+      ),
+      g.zh?.note ? el("p", { class: "gnote" }, g.zh.note) : null,
+    );
+  }
+  view.append(gbox);
+
+  // —— 4. 提示框（同形异义 / 反例） ——
+  const tips = [];
+  for (const w of unit.words) {
+    if (w.confusable) tips.push(`⚠ 「${w.w}」同形异义：日语义是「${w.confusable.ja}」，别按中文直觉理解成「${w.confusable.zh}」。`);
+  }
+  for (const g of unit.grammar) {
+    for (const c of g.zh?.counter ?? []) tips.push(`反例/陷阱：${c}`);
+    if (tips.length >= 3) break;
+  }
+  if (tips.length) {
+    view.append(secTitle(4, "提示", "Tipp"));
+    view.append(el("div", { class: "tip-box card" }, tips.slice(0, 3).map((t) => el("div", {}, t))));
+  }
+
+  // —— 5. 生活任务 ——
+  view.append(secTitle(tips.length ? 5 : 4, "生活任务", "Aufgabe"));
+  const taskBox = el("div", { class: "task-box card" },
+    el("div", { class: "kicker" }, "REAL-LIFE TASK"),
+    el("h3", {}, "把今天学的用进生活"),
+    el("p", {}, taskText(unit)),
+  );
+  const taskBtn = el("button", { class: "ghost" }, st.taskDone ? "✓ 已打卡" : "☐ 我完成了");
+  if (st.taskDone) taskBtn.disabled = true;
+  taskBtn.addEventListener("click", async () => {
+    await markTask(unit.id);
+    taskBtn.disabled = true;
+    taskBtn.textContent = "✓ 已打卡";
+    toast("生活任务已打卡");
+  });
+  taskBox.append(el("div", { class: "row", style: "margin-top:12px" }, taskBtn));
+  view.append(taskBox);
+
+  // —— 6. 练习（6 题型引擎） ——
+  const exSec = secTitle(tips.length ? 6 : 5, "练习", "Übungen");
+  view.append(exSec);
+  const exHost = el("div", {});
+  const exIntro = el("div", { class: "card" },
+    el("div", { class: "row" },
+      el("div", {},
+        el("div", {}, `共 ${unit.drills.length} 题 · 活用 / 助词 / 中译日 / 排序 / 配对 / 听音 / 跟读`),
+        el("div", { class: "dim small" }, `≥${PASS_SCORE}% 达标${st.best != null ? `　·　历史最好 ${st.best}%（${st.attempts} 次）` : ""}`)),
+      el("div", { class: "spacer" }),
+      el("button", { class: "primary", onclick: (e) => {
+        e.target.closest(".card").remove();
+        runExercises(exHost, unit.drills, { onFinish: async (pct) => {
+          const r = await saveScore(unit.id, pct);
+          toast(pct >= PASS_SCORE ? `达标！${pct}%` : `${pct}%，还差一点`);
+          updateBadges();
+        }});
+      } }, "开始练习"),
+    ),
+  );
+  view.append(exIntro, exHost);
+
+  // —— 底部导航 ——
+  const completeBtn = el("button", { class: "ghost" },
+    done ? "已加入复习" : `完成本课，把 ${unit.words.length} 个词加入复习`);
+  if (done) completeBtn.disabled = true;
+  completeBtn.addEventListener("click", async () => {
+    const r = await ensureUnitCards(unit.id, unit.words.map((w) => w.id));
+    completeBtn.disabled = true;
+    completeBtn.textContent = r.existed ? "这一课已经在复习里了" : `已加入 ${r.added} 张卡片`;
+    toast(r.existed ? "已存在" : `+${r.added} 张卡`);
+    updateBadges();
+  });
+  view.append(el("div", { class: "foot-nav" },
+    prev ? el("a", { href: `#/unit/${prev.id}` }, `← ${prev.id}`) : el("span", {}),
+    completeBtn,
+    next ? el("a", { href: `#/unit/${next.id}` }, `${next.id} →`) : el("span", {}),
+  ));
+}
+
+// 完成/打卡后刷新侧栏到期徽标（app.js 挂在 window 上）
+function updateBadges() {
+  window.__updateDue?.();
 }
 
 // OpenJLPT 的注音格式：{漢字|かんじ}
 function furiganaToRuby(s) {
   const esc = (x) => x.replace(/&/g, "\u0026amp;").replace(/</g, "\u0026lt;");
   return esc(s).replace(/\{([^|{}]+)\|([^}]+)\}/g, "<ruby>$1<rt>$2</rt></ruby>");
-}
-
-function renderWord(w) {
-  const row = el("div", { class: "word" },
-    el("div", {},
-      el("div", { class: "row", style: "gap:6px" },
-        el("span", { class: "w jp" }, w.w),
-        el("span", { class: "r" }, w.r),
-        w.pitch ? el("span", { class: "small dim" }, w.pitch) : null,
-        w.confusable ? el("span", { class: "badge warn", title: `中文直觉：${w.confusable.zh}` }, "⚠ 同形异义") : null,
-      ),
-      el("div", { class: "z" }, w.zh, el("span", { class: "dim small" }, `　${w.pos}`)),
-    ),
-    el("div", { class: "spacer" }),
-    audioBtn(w.audio),
-  );
-  if (w.confusable) {
-    row.append(el("div", { class: "small dim", style: "flex-basis:100%" },
-      `日语义：${w.confusable.ja}　｜　中文陷阱：${w.confusable.zh}`));
-  }
-  return row;
-}
-
-function renderDrill(d, i) {
-  const box = el("div", { class: "card drill" });
-  const head = el("div", { class: "row" }, el("span", { class: "badge" }, `练习 ${i + 1}`));
-  box.append(head);
-
-  if (d.type === "conjugate") {
-    box.append(
-      el("div", { class: "jp", style: "font-size:17px;margin-top:4px" },
-        d.prompt, el("span", { class: "dim small" }, `（${d.reading}）`), " → ", el("strong", {}, d.ask)),
-    );
-    const input = el("input", { class: "answer", placeholder: "写答案（汉字或假名都行）", style: "margin-top:8px" });
-    const out = el("div", { class: "answer" });
-    const check = () => {
-      const v = input.value.trim();
-      const ok = v && (v === d.answer || v === d.hint);
-      out.textContent = "";
-      out.append(ok ? el("span", { class: "badge ok" }, "✓ 正确") : el("span", { class: "badge warn" }, `✗ 正确答案：${d.answer}（${d.hint}）`));
-    };
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter") check(); });
-    box.append(input, el("div", { class: "row", style: "margin-top:6px" }, el("button", { onclick: check }, "对答案")), out);
-  }
-
-  if (d.type === "particle") {
-    box.append(el("div", { class: "jp", style: "font-size:17px;margin-top:4px" }, d.sentence));
-    if (d.zh) box.append(el("div", { class: "dim small" }, d.zh));
-    const opts = el("div", { class: "opts" });
-    const out = el("div", { class: "answer" });
-    for (const o of d.options) {
-      opts.append(el("button", {
-        onclick: (e) => {
-          const ok = o === d.answer;
-          e.target.classList.add(ok ? "right" : "wrong");
-          if (!ok) [...opts.children].find((b) => b.textContent === d.answer)?.classList.add("right");
-          out.textContent = ok ? "✓" : `✗ 正确：${d.answer}`;
-        },
-      }, o));
-    }
-    box.append(el("div", { class: "row", style: "margin-top:6px" }, "选一个助词："), opts, out);
-  }
-
-  if (d.type === "zh2ja") {
-    box.append(el("div", { style: "margin-top:4px" }, d.zh));
-    const ta = el("textarea", { rows: 2, placeholder: "试着翻译成日语", style: "margin-top:8px" });
-    const out = el("div", { class: "answer hidden" });
-    out.append(el("div", { class: "jp", style: "font-size:17px" }, rubySpan(d.ruby, "ja")));
-    box.append(ta, el("div", { class: "row", style: "margin-top:6px" },
-      el("button", { onclick: () => out.classList.remove("hidden") }, "看答案")));
-    box.append(out);
-  }
-  return box;
-}
-
-export async function render(view, { id = "u001" }) {
-  const [unit, index, done] = await Promise.all([
-    getJSON(`data/units/${id}.json`),
-    getJSON("data/index.json"),
-    completedUnits(),
-  ]);
-  const pos = index.findIndex((u) => u.id === id);
-  const prev = index[pos - 1];
-  const next = index[pos + 1];
-
-  document.title = `${unit.id} · ${unit.grammar.map((g) => g.pattern).join(" / ")}`;
-  view.textContent = "";
-
-  // 头
-  view.append(el("div", { class: "row" },
-    el("h1", {}, `${unit.id}　`, el("span", { class: "badge" }, unit.level),
-      done.has(unit.id) ? el("span", { class: "badge ok" }, "已完成") : null),
-    el("div", { class: "spacer" }),
-    prev ? el("a", { class: "btn", href: `#/unit/${prev.id}` }, "← 上一课") : null,
-    next ? el("a", { class: "btn", href: `#/unit/${next.id}` }, "下一课 →") : null,
-  ));
-  view.append(el("div", { class: "dim small" },
-    `语法 ${unit.grammar.length} 个 · 新词 ${unit.words.length} 个 · 例句 ${unit.sentences.length} 句`));
-
-  // 单词
-  view.append(sectionTitle("新词", `${unit.words.length} 个`));
-  if (!unit.words.length) view.append(el("div", { class: "card dim" }, "本课没有新词，只做复习与阅读。"));
-  const words = el("div", { class: "words" });
-  for (const w of unit.words) words.append(renderWord(w));
-  view.append(words);
-
-  // 精读
-  view.append(sectionTitle("精读", `${unit.sentences.length} 句`));
-  const noAudio = unit.sentences.filter((s) => !s.audio).length;
-  if (noAudio) {
-    view.append(el("div", { class: "dim small" },
-      "🔊 真人录音 · 🗣 系统语音朗读",
-      japaneseVoice() ? "" : "（系统未装日语语音，🗣 会提示安装方法）"));
-  }
-  for (const s of unit.sentences) {
-    view.append(el("div", { class: "sentence" },
-      el("div", { class: "row" },
-        rubySpan(s.ruby, "ja"),
-        el("div", { class: "spacer" }),
-        s.audio
-          ? audioBtn(s.audio)
-          : el("button", { class: "play", title: "用系统语音朗读", onclick: () => speak(s.ja) }, "🗣"),
-        s.src === "tatoeba" ? el("span", { class: "badge" }, "Tatoeba") : null,
-      ),
-      el("div", { class: "zh" }, s.zh),
-    ));
-  }
-
-  // 操练
-  view.append(sectionTitle("操练", `${unit.drills.length} 题`));
-  unit.drills.forEach((d, i) => view.append(renderDrill(d, i)));
-
-  // 语法（放最后，可折叠：词汇/句子优先，语法按需查）
-  const gDetails = el("details", { class: "card", id: "grammar-box" },
-    el("summary", { style: "cursor:pointer;font-weight:600" },
-      "语法参考",
-      el("span", { class: "dim small" }, unit.grammar.length ? `　${unit.grammar.map((g) => g.pattern).join(" / ")}` : "　本课无新语法点")),
-  );
-  if (localStorage.getItem("grammarOpen") === "1") gDetails.open = true;
-  gDetails.addEventListener("toggle", () => localStorage.setItem("grammarOpen", gDetails.open ? "1" : "0"));
-  if (!unit.grammar.length) {
-    gDetails.append(el("div", { class: "dim small", style: "margin-top:8px" }, "这一带的语法已经教完，剩下的是按难度推进的词汇课。"));
-  } else {
-    gDetails.append(el("div", { class: "dim small", style: "margin:6px 0" }, "扫一眼接续和反例就行，看不懂再回来细读。"));
-    for (const g of unit.grammar) gDetails.append(renderGrammar(g));
-  }
-  view.append(gDetails);
-
-  // 完成
-  const btn = el("button", { class: "primary", style: "width:100%;padding:14px;font-size:16px" },
-    done.has(unit.id) ? "已加入复习（点击重新加入无效）" : `完成本课，把这 ${unit.words.length} 个词加入复习`);
-  if (done.has(unit.id)) btn.disabled = true;
-  btn.addEventListener("click", async () => {
-    const r = await ensureUnitCards(unit.id, unit.words.map((w) => w.id));
-    btn.disabled = true;
-    btn.textContent = r.existed ? "这一课已经在复习里了" : `已加入 ${r.added} 张卡片`;
-    toast(r.existed ? "已存在" : `+${r.added} 张卡`);
-  });
-  view.append(el("div", { style: "margin-top:24px" }, btn));
-
-  view.append(el("div", { class: "row", style: "margin-top:16px" },
-    prev ? el("a", { class: "btn", href: `#/unit/${prev.id}` }, "← 上一课") : null,
-    el("div", { class: "spacer" }),
-    next ? el("a", { class: "btn primary", href: `#/unit/${next.id}` }, "下一课 →") : null,
-  ));
 }
