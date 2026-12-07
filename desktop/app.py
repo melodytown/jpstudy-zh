@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import socket
 import sys
 import threading
@@ -88,12 +89,14 @@ class Handler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def end_headers(self):
-        # 课程数据不缓存（改完内容立刻生效），音频/字体允许缓存
+        # 代码/数据不缓存（发新版立刻生效）；只有音频/字体允许缓存。
+        # 历史坑：曾给 JS/CSS 发 max-age=86400，而 WebView2 存储目录固定后缓存
+        # 跨重启持久——发新版后 UI 还是旧的（只有 no-store 的 JSON 是新的）。
         path = self.path.split("?")[0]
-        if path.endswith(".json") or path.startswith("/data/"):
-            self.send_header("Cache-Control", "no-store")
-        else:
+        if path.endswith((".mp3", ".woff", ".woff2", ".ttf", ".otf")):
             self.send_header("Cache-Control", "public, max-age=86400")
+        else:
+            self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
     def log_message(self, fmt, *args):  # 安静一点
@@ -183,10 +186,22 @@ def message_box(text: str) -> None:
         pass
 
 
+def clear_http_cache() -> None:
+    """清 WebView2 的 HTTP 缓存（只删 Cache/Code Cache，不动 IndexedDB/localStorage 进度）。
+
+    响应头改成 no-store 只管未来：已缓存的旧 JS 在过期前不会回源，
+    启动时清一次才能让新版 UI 立刻生效。本地资源重取零成本。"""
+    for root, dirs, _ in os.walk(data_dir()):
+        for d in [d for d in dirs if d in ("Cache", "Code Cache")]:
+            shutil.rmtree(os.path.join(root, d), ignore_errors=True)
+            dirs.remove(d)
+
+
 def open_window(url: str) -> None:
     try:
         import webview  # pywebview：Windows 上走 WebView2
 
+        clear_http_cache()
         webview.create_window(TITLE, url, width=1180, height=880, min_size=(900, 600))
         # 关键：默认 private_mode=True 会把 IndexedDB/localStorage 当临时数据，关窗即毁
         webview.start(private_mode=False, storage_path=data_dir())
