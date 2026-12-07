@@ -3,15 +3,16 @@
 import fs from "node:fs";
 import path from "node:path";
 import { conjugate, toSurface } from "./lib/conjugate.mjs";
+import { completeRuby } from "./lib/furigana.mjs";
 import { buildSegmenter } from "./lib/tokenize.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const DATA = path.join(ROOT, "data");
 const SITE = path.join(ROOT, "site");
 
-const words = JSON.parse(fs.readFileSync(path.join(DATA, "words.json"), "utf8"));
-const units = JSON.parse(fs.readFileSync(path.join(DATA, "units.json"), "utf8"));
-const grammar = JSON.parse(fs.readFileSync(path.join(DATA, "grammar.json"), "utf8"));
+const words = JSON.parse(fs.readFileSync(path.join(DATA, "words.json"), "utf8"), deBold);
+const units = JSON.parse(fs.readFileSync(path.join(DATA, "units.json"), "utf8"), deBold);
+const grammar = JSON.parse(fs.readFileSync(path.join(DATA, "grammar.json"), "utf8"), deBold);
 // 中文讲解（人工/LLM 起草后审「接续」「反例」两栏）
 const grammarZhPath = path.join(ROOT, "content/grammar-zh.json");
 const grammarZh = fs.existsSync(grammarZhPath) ? JSON.parse(fs.readFileSync(grammarZhPath, "utf8")) : {};
@@ -26,8 +27,10 @@ const MEDIA_SRC = path.join(ROOT, "public/media");
 const haveMedia = fs.existsSync(MEDIA_SRC) ? new Set(fs.readdirSync(MEDIA_SRC)) : null;
 if (!haveMedia) console.warn("警告：public/media 不存在，音频字段原样保留（先跑 npm run media）");
 const audioOf = (f) => (f && haveMedia && !haveMedia.has(f) ? null : f ?? null);
-// 纯假名句子没有 ruby 段 → 用整句兜底，前端统一渲染
-const fixRuby = (ruby, ja) => (Array.isArray(ruby) && ruby.length ? ruby : [[ja, null]]);
+// ruby 段必须无损覆盖整句（前端只渲染 ruby 段，缺段=丢字）：老数据缺段按原文补齐
+const fixRuby = (ruby, ja) => completeRuby(ruby, ja);
+// 牌组用 <b> 标重点词，混进正文会被前端当字面文本渲染/朗读/比对——出站前统一剥掉
+function deBold(k, v) { return typeof v === "string" ? v.replace(/<\/?b>/g, "") : v; }
 // 确定性打乱（FNV-1a 种子 + LCG）：同输入必然同输出（architecture.md「阶段串接」不变量），
 // 以题面内容为种子，重跑 data:site 不产生 diff。
 function hashSeed(str) {

@@ -17,6 +17,7 @@
     "media": "node scripts/07-media.mjs",
     "s0": "npm run build:data && npm run lint && npm run media",
     "test:conjugate": "node scripts/03-conjugate.mjs",
+    "test:furigana": "node scripts/test-furigana.mjs",
     "test:site": "node scripts/check-determinism.mjs",
     "08": "node scripts/08-site.mjs",
     "data:site": "node scripts/08-site.mjs",

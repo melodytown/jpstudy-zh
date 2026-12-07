@@ -61,6 +61,12 @@ export function parseFurigana(src) {
   const body = src.replace(BOLD, "");
   const ruby = [];
   let plain = "";
+  // ruby 是前端唯一的渲染来源，必须覆盖整句：没注音的片段也要以 [text, null] 入列，否则前端会丢字
+  const push = (s, rd) => {
+    plain += s;
+    const t = s.replace(/\s+/g, "");
+    if (t) ruby.push([t, rd ?? null]);
+  };
   let last = 0;
   let hit;
   const re = /([^\[]+)\[([^\]]*)\]/g;
@@ -70,26 +76,44 @@ export function parseFurigana(src) {
     const base = hit[1];
     // base 前面的裸文本（不含 base 本身）
     const glue = splitChars(base).filter((c) => !isKanji(c) && !isKana(c)).join("");
-    const plainBefore = rawBefore + (glue ? "" : "");
-    plain += plainBefore;
+    push(rawBefore + (glue ? "" : ""));
 
     // base 自身可能含标点，先把标点摘出去
     const punctLead = [];
     let b2 = base;
     while (b2 && !isKanji(b2[0]) && !isKana(b2[0])) { punctLead.push(b2[0]); b2 = b2.slice(1); }
-    if (punctLead.length) plain += punctLead.join("");
+    push(punctLead.join(""));
 
     const segs = align(b2.replace(/\s+/g, ""), (hit[2] || "").replace(/\s+/g, ""));
-    for (const [s, rd] of segs) {
-      plain += s;
-      if (rd !== null) ruby.push([s, rd]);
-    }
+    for (const [s, rd] of segs) push(s, rd);
     last = hit.index + hit[0].length;
   }
-  plain += body.slice(last);
+  push(body.slice(last));
 
   plain = plain.replace(/\s+/g, "");
   return { plain, ruby, bold };
+}
+
+/**
+ * 把 ruby 段补全到无损覆盖整句：段间/段外的裸文本补 [text, null]。
+ * 上游老数据只存有注音的段，缺的字前端会整段丢掉（按 ruby 渲染）。
+ * 对不齐时退化为整句无注音，保证永不丢字。
+ */
+export function completeRuby(ruby, text) {
+  const segs = (ruby ?? []).filter((p) => Array.isArray(p) && p[0]);
+  if (!text) return [];
+  if (!segs.length) return [[text, null]];
+  const out = [];
+  let pos = 0;
+  for (const [base, rd] of segs) {
+    const at = text.indexOf(base, pos);
+    if (at < 0) return [[text, null]];
+    if (at > pos) out.push([text.slice(pos, at), null]);
+    out.push([base, rd ?? null]);
+    pos = at + base.length;
+  }
+  if (pos < text.length) out.push([text.slice(pos), null]);
+  return out;
 }
 
 /** 去掉注音标记/空格后的纯文本，用于和原句比对 */
