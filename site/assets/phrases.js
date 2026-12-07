@@ -1,6 +1,6 @@
 // 短语手册（路由视图）：分类短语 + 过滤 + 逐句朗读
 // 版式 1:1 对齐参考站 phrases 页（.phrase-cat / .phrase-row 体系）
-import { el, getJSON, speak } from "./lib.js";
+import { el, getJSON, speak, furiganaToRuby } from "./lib.js";
 
 export async function render(view) {
   const { phraseCats } = await getJSON("data/phrases.json");
@@ -10,7 +10,7 @@ export async function render(view) {
     el("div", { class: "kicker" }, "フレーズ · 短语"),
     el("h1", { class: "page" }, "短语手册"),
     el("div", { class: "dim", style: "margin-bottom:16px" },
-      `${phraseCats.length} 个分类 · ${total} 条生活短语 · 点 🗣 朗读`),
+      `${phraseCats.length} 个分类 · ${total} 条生活短语 · 汉字注音 · 点 🗣 朗读`),
     el("input", {
       class: "search-box", placeholder: "过滤：日文 / 中文 / 注记…",
       oninput: (e) => applyFilter(e.target.value),
@@ -27,7 +27,7 @@ export async function render(view) {
         "data-search": `${it.ja} ${it.zh} ${it.note ?? ""}`.toLowerCase(),
       },
         el("div", { style: "flex:1;min-width:0" },
-          el("div", { class: "de jp" }, it.ja),
+          el("div", { class: "de jp" }, it.furigana ? el("span", { html: furiganaToRuby(it.furigana) }) : it.ja),
           el("div", { class: "zh" }, it.zh,
             it.note ? el("span", { class: "note" }, it.note) : null)),
         el("div", { class: "tools" },
@@ -36,7 +36,8 @@ export async function render(view) {
       ));
     }
     host.append(el("div", { class: "phrase-cat-block" },
-      el("h2", {}, cat.title, el("span", { class: "de dim small" }, `　${cat.ja}`)),
+      el("h2", {}, cat.title, el("span", { class: "de dim small" }, "　",
+        cat.furigana ? el("span", { html: furiganaToRuby(cat.furigana) }) : cat.ja)),
       rows));
   }
 
