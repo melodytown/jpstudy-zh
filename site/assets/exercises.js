@@ -32,7 +32,7 @@ export function runExercises(container, drills, { onFinish } = {}) {
     const card = el("div", { class: "card" });
     card.append(el("div", { class: "row" },
       el("span", { class: "badge" }, `${i + 1} / ${drills.length}`),
-      el("span", { class: "badge" }, TYPE_LABEL[d.type] ?? d.type)));
+      el("span", { class: "badge" }, d.typeLabel ?? TYPE_LABEL[d.type] ?? d.type)));
     stage.append(card);
 
     const done = (ok) => {
@@ -110,10 +110,10 @@ const RENDERERS = {
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
   },
 
-  // 助词四选一
+  // 助词四选一（通用四选一：d.prompt 可换题面）
   particle(card, d, done) {
     promptBox(card,
-      el("div", { class: "jp big-jp" }, d.sentence),
+      el("div", { class: "jp big-jp" }, d.prompt ?? d.sentence),
       d.zh ? el("div", { class: "dim small" }, d.zh) : null,
     );
     const opts = el("div", { class: "opts" });
@@ -151,11 +151,11 @@ const RENDERERS = {
     });
   },
 
-  // 排序：点词成句
+  // 排序：点词成句（d.hint 可换提示）
   order(card, d, done) {
     promptBox(card,
       el("div", { style: "font-size:16px" }, d.zh),
-      el("div", { class: "dim small" }, "点词块排出句子，点句中的词可以退回"),
+      el("div", { class: "dim small" }, d.hint ?? "点词块排出句子，点句中的词可以退回"),
     );
     const line = el("div", { class: "answer-line" });
     const bank = el("div", { class: "word-chip-bank" });
@@ -181,7 +181,8 @@ const RENDERERS = {
 
   // 配对：词 ↔ 义（错 ≤1 算对）
   match(card, d, done) {
-    promptBox(card, el("div", { class: "dim small" }, "把左边的词和右边的意思连起来（点左再点右），错 1 个也算对"));
+    promptBox(card, el("div", { class: "dim small" },
+      d.hint ?? "把左边的词和右边的意思连起来（点左再点右），错 1 个也算对"));
     const left = d.pairs.map(([w]) => w);
     const right = shuffle([...d.pairs.map(([, z]) => z)]);
     const picks = new Map(); // leftIndex → rightText
@@ -232,7 +233,8 @@ const RENDERERS = {
   listen(card, d, done) {
     const play = el("button", { class: "listen-big" }, "▶ 播放");
     play.addEventListener("click", () => speak(d.text));
-    promptBox(card, play, el("div", { class: "dim small" }, "听一遍，选出你听到的句子的意思（可重复播放）"));
+    promptBox(card, play, el("div", { class: "dim small" },
+      d.hint ?? "听一遍，选出你听到的句子的意思（可重复播放）"));
     setTimeout(() => speak(d.text), 350); // 进入即自动播
     const opts = el("div", { class: "opts" });
     for (const o of d.options) {
@@ -243,7 +245,7 @@ const RENDERERS = {
         const ok = o === d.answer;
         b.classList.add(ok ? "right" : "wrong");
         if (!ok) [...opts.children].find((x) => x.textContent === d.answer)?.classList.add("right");
-        finishRow(card, d, done, { ok, label: `原句：${d.text}` });
+        finishRow(card, d, done, { ok, label: `${d.label ?? "原句"}：${d.text}` });
       });
       opts.append(b);
     }

@@ -6,6 +6,7 @@ import {
   ensureUnitCards, completedUnits, unitProgress, saveScore, markTask, PASS_SCORE,
 } from "./srs.js";
 import { runExercises } from "./exercises.js";
+import { kanaGrid } from "./kana.js";
 
 // 词性 chip：按「・」首段归类（名/代 → 名，*動 → 动，*形/連体 → 形，其余中性）
 function posChip(pos) {
@@ -19,6 +20,115 @@ function secTitle(n, zh, de) {
     el("span", { class: "n" }, String(n)),
     el("span", {}, zh),
     el("em", { class: "de" }, ` ${de}`));
+}
+
+// —— u000 五十音入门课 ——
+async function renderKana(view, unit, { prev, next, done, st }) {
+  const kana = await getJSON("data/kana.json");
+  document.title = `${unit.id} · ${unit.title}`;
+  view.textContent = "";
+
+  view.append(
+    el("div", { class: "kicker" }, `UNIT 000 · 入门 · ${unit.level}`),
+    el("h1", { class: "page" }, `第 000 课 · ${unit.title}`),
+  );
+  view.append(el("div", { class: "crumb" },
+    el("a", { href: "#/units" }, "课程"), " › ",
+    el("a", { href: "#/units" }, unit.level), " › ",
+    el("span", {}, unit.id),
+    el("div", { class: "spacer" }),
+    done ? el("span", { class: "badge ok" }, "✓ 已完成") : null,
+    st.passed ? el("span", { class: "badge ok" }, `达标 ${st.best}%`) : null,
+    el("span", { class: "badge" }, "假名 104"),
+  ));
+  view.append(el("div", { class: "intro" },
+    "学习平假名与片假名的认读与发音，为正式课程打基础。",
+    `学完你将能做到：见假名能读、听发音能写；练习 ≥${PASS_SCORE}% 达标。`));
+
+  // —— 1. 学习目标 ——
+  view.append(secTitle(1, "学习目标", "めあて"));
+  view.append(el("div", { class: "card" }, unit.goals.map((g) =>
+    el("div", { class: "goal-row" },
+      el("div", { class: "goal-ic" }, "✓"),
+      el("div", {},
+        el("b", {}, g.t),
+        el("div", { class: "dim small", style: "margin-top:2px" }, g.d)),
+    ))));
+
+  // —— 2. 五十音图（分天进度） ——
+  view.append(secTitle(2, "五十音图", "五十音図"));
+  const DAYS = [
+    { label: "第 1 天", gyo: new Set(["あ", "か", "さ", "た"]) },
+    { label: "第 2 天", gyo: new Set(["な", "は", "ま", "や", "ら", "わ"]) },
+    { label: "第 3 天", gyo: null }, // 全部（浊音/半浊音/拗音）
+  ];
+  const dayKey = "kanaDay";
+  let day = Math.min(Math.max(Number(localStorage.getItem(dayKey) ?? 1), 1), 3);
+  const dayBox = el("div", { class: "card" });
+  const dayRow = el("div", { class: "row", style: "margin-bottom:10px" });
+  const gridHost = el("div", {});
+  const drawGrid = () => {
+    for (const b of dayRow.children) b.classList.toggle("primary", Number(b.dataset.day) === day);
+    gridHost.textContent = "";
+    const cfg = DAYS[day - 1];
+    gridHost.append(el("div", { class: "dim small", style: "margin-bottom:6px" },
+      cfg.gyo ? `今天学 ${[...cfg.gyo].join("・")} 行（高亮），其余先浏览` : "今天学浊音・半浊音・拗音"));
+    gridHost.append(kanaGrid(kana, { highlightGyo: cfg.gyo }));
+  };
+  DAYS.forEach((cfg, i) => {
+    const b = el("button", { "data-day": i + 1 }, `${cfg.label}`);
+    b.addEventListener("click", () => { day = i + 1; localStorage.setItem(dayKey, day); drawGrid(); });
+    dayRow.append(b);
+  });
+  dayBox.append(dayRow, gridHost);
+  drawGrid();
+  view.append(dayBox);
+
+  // —— 3. 认读练习 ——
+  view.append(secTitle(3, "认读练习", "れんどく"));
+  const exHost = el("div", {});
+  view.append(el("div", { class: "card" },
+    el("div", { class: "row" },
+      el("div", {},
+        el("div", {}, `共 ${unit.drills.length} 题 · 听音选假名 / 平片配对 / 音节拼读`),
+        el("div", { class: "dim small" }, `≥${PASS_SCORE}% 达标${st.best != null ? `　·　历史最好 ${st.best}%（${st.attempts} 次）` : ""}`)),
+      el("div", { class: "spacer" }),
+      el("button", { class: "primary", onclick: (e) => {
+        e.target.closest(".card").remove();
+        runExercises(exHost, unit.drills, { onFinish: async (pct) => {
+          await saveScore(unit.id, pct);
+          toast(pct >= PASS_SCORE ? `达标！${pct}%` : `${pct}%，还差一点`);
+          updateBadges();
+        }});
+      } }, "开始练习"),
+    ),
+  ), exHost);
+
+  // —— 4. 发音要点 ——
+  view.append(secTitle(4, "发音要点", "はつおん"));
+  view.append(el("div", { class: "card" }, unit.tips.map((t) =>
+    el("div", { class: "goal-row" },
+      el("div", { class: "goal-ic jp" }, t.ic),
+      el("div", {},
+        el("b", {}, t.t),
+        el("div", { class: "dim small", style: "margin-top:2px" }, t.d)),
+    ))));
+
+  // —— 底部导航 ——
+  const completeBtn = el("button", { class: "ghost" }, done ? "✓ 已完成" : "完成本课");
+  if (done) completeBtn.disabled = true;
+  completeBtn.addEventListener("click", async () => {
+    const r = await ensureUnitCards(unit.id, []);
+    completeBtn.disabled = true;
+    completeBtn.textContent = "✓ 已完成";
+    toast(r.existed ? "已完成" : "本课已完成，进入下一课吧");
+    updateBadges();
+  });
+  view.append(el("div", { class: "foot-nav" },
+    prev ? el("a", { href: `#/unit/${prev.id}` }, `← ${prev.id}`) : el("span", {}),
+    completeBtn,
+    next ? el("a", { href: `#/unit/${next.id}` }, `${next.id} →`) : el("span", {}),
+  ));
 }
 
 function taskText(unit) {
@@ -43,6 +153,9 @@ export async function render(view, { id = "u001" }) {
   const next = index[pos + 1];
   const done = (await completedUnits()).has(id);
   const st = prog.get(id) ?? {};
+
+  // —— 000 号课：五十音入门（无词/语法，专用版式） ——
+  if (unit.kind === "kana") return renderKana(view, unit, { prev, next, done, st });
 
   const title = unit.grammar.map((g) => g.pattern).join(" / ") || `第 ${unit.index} 课`;
   document.title = `${unit.id} · ${title}`;

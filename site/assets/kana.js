@@ -1,44 +1,89 @@
-// 五十音表：清音/浊音/半浊音/拗音 × 平假名/片假名（路由视图）
+// 五十音表（路由视图）：行 × 段标准表格，平/片假名同格对照（方案 B）
+// 行 = 辅音（あ行〜わ行）、段 = 元音（あ段〜お段），格内 平(大)・片(小)・罗马字，点格朗读
 import { el, getJSON, speak, japaneseVoice, TTS_HINT } from "./lib.js";
 
-const GROUPS = ["清音", "濁音", "半濁音", "拗音"];
+const GYO_ORDER = {
+  清音: ["あ", "か", "さ", "た", "な", "は", "ま", "や", "ら", "わ", "ん"],
+  濁音: ["が", "ざ", "だ", "ば"],
+  半濁音: ["ぱ"],
+  拗音: ["き", "し", "ち", "に", "ひ", "み", "り", "ぎ", "じ", "び", "ぴ"],
+};
+const DAN_ORDER = ["あ", "い", "う", "え", "お"];
+const SMALL_ORDER = ["ゃ", "ゅ", "ょ"];
+
+/**
+ * 行 × 段表格：行名在左、段名在上；格 = 平(大)+片(小)+罗马字，点格朗读。
+ * opts.highlightGyo：高亮的行名集合（u000 课分天进度用）。
+ */
+export function kanaGrid(kana, { highlightGyo = null } = {}) {
+  const map = new Map(kana.map((k) => [`${k.group}|${k.gyo}|${k.dan}`, k]));
+
+  const cell = (k) => {
+    if (!k) return el("td", { class: "kvoid" }, "／");
+    return el("td", {
+      class: `kcell${highlightGyo && !highlightGyo.has(k.gyo) ? " dim" : ""}`,
+      onclick: () => speak(k.hira),
+    },
+      el("div", { class: "pair" },
+        el("span", { class: "hira jp" }, k.hira),
+        el("span", { class: "kata jp" }, k.kata)),
+      el("div", { class: "kroma" }, k.roma),
+    );
+  };
+
+  const table = (group, dans, colLabel) => {
+    const gyos = GYO_ORDER[group].filter((g) => kana.some((k) => k.group === group && k.gyo === g));
+    const t = el("table", { class: "ktable" });
+    t.append(el("tr", {},
+      el("th", { class: "corner" }, ""),
+      ...dans.map((d) => el("th", { class: "dan" }, colLabel(d)))));
+    for (const gyo of gyos) {
+      t.append(el("tr", {},
+        el("th", { class: "gyo" }, `${gyo}行`),
+        ...dans.map((d) => cell(map.get(`${group}|${gyo}|${d}`)))));
+    }
+    return t;
+  };
+
+  const wrap = el("div", { class: "ktable-wrap" });
+  for (const group of ["清音", "濁音", "半濁音"]) {
+    const items = kana.filter((k) => k.group === group && k.gyo !== "ん");
+    if (!items.length) continue;
+    wrap.append(el("h2", { class: "ktable-title" }, group,
+      el("span", { class: "dim small" }, `　${items.length + (group === "清音" ? 1 : 0)} 个`)));
+    wrap.append(table(group, DAN_ORDER, (d) => `${d}段`));
+    if (group === "清音") {
+      // 拨音无段坐标，按传统排在表下
+      wrap.append(el("div", { class: "ktable-note" }, "拨音：",
+        el("span", { class: "jp" }, "ん / ン"), "（n）"));
+    }
+  }
+  const youon = kana.filter((k) => k.group === "拗音");
+  if (youon.length) {
+    wrap.append(el("h2", { class: "ktable-title" }, "拗音",
+      el("span", { class: "dim small" }, `　${youon.length} 个 · 小写ゃゅょ`)));
+    wrap.append(table("拗音", SMALL_ORDER, (d) => d));
+  }
+  return wrap;
+}
 
 export async function render(view) {
   const kana = await getJSON("data/kana.json");
-  let script = localStorage.getItem("kanaScript") ?? "hira";
 
   view.textContent = "";
-  view.append(el("h1", { class: "page" }, "五十音"));
+  view.append(
+    el("h1", { class: "page" }, "五十音"),
+    el("div", { class: "dim", style: "margin-bottom:14px" },
+      "行 = 辅音（あ行〜わ行）、段 = 元音（あ段〜お段）：如「か」在 か行 × あ段 = k + a = ka。点格朗读。"),
+    kanaGrid(kana),
+  );
 
-  const tabs = el("div", { class: "row" });
-  const grids = el("div", {});
-  const renderGrids = () => {
-    for (const b of tabs.children) b.classList.toggle("primary", b.dataset.script === script);
-    grids.textContent = "";
-    for (const g of GROUPS) {
-      const items = kana.filter((k) => k.group === g);
-      if (!items.length) continue;
-      grids.append(el("h2", {}, g, el("span", { class: "dim small" }, `　${items.length} 个`)));
-      grids.append(el("div", { class: "kana-grid" },
-        items.map((k) => el("div", { class: "kana", onclick: () => speak(k[script]) },
-          el("div", { class: "k jp" }, k[script]),
-          el("div", { class: "a" }, k.roma),
-        )),
-      ));
-    }
-  };
-
-  for (const [key, label] of [["hira", "平假名"], ["kata", "片假名"]]) {
-    tabs.append(el("button", { "data-script": key, onclick: () => { script = key; localStorage.setItem("kanaScript", key); renderGrids(); } }, label));
-  }
   const voice = japaneseVoice();
-  view.append(tabs, el("div", { class: "dim small", style: "margin-top:8px" },
-    voice ? `点假名可朗读（系统语音：${voice.name}）` : "点假名可朗读，但需要先安装日语语音"));
+  view.append(el("div", { class: "dim small", style: "margin-top:10px" },
+    voice ? `点格可朗读（系统语音：${voice.name}）` : "点格可朗读，但需要先安装日语语音"));
   if (!voice) {
     view.append(el("div", { class: "card small", style: "margin-top:10px" },
       el("div", {}, "当前系统没有日语语音，点了不会出声。"),
       el("div", { class: "dim", style: "margin-top:4px" }, TTS_HINT)));
   }
-  view.append(grids);
-  renderGrids();
 }

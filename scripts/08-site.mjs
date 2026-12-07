@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { conjugate, toSurface } from "./lib/conjugate.mjs";
 import { completeRuby } from "./lib/furigana.mjs";
+import { buildKana, buildKanaUnit } from "./lib/kana.mjs";
 import { buildSegmenter } from "./lib/tokenize.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -55,51 +56,7 @@ function shuffleWith(seed, items) {
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(path.join(OUT, "units"), { recursive: true });
 
-// ---------- 五十音 ----------
-const V = "あいうえお";
-const rows = [
-  ["", "あいうえお"],
-  ["k", "かきくけこ"],
-  ["s", "さしすせそ"],
-  ["t", "たちつてと"],
-  ["n", "なにぬねの"],
-  ["h", "はひふへほ"],
-  ["m", "まみむめも"],
-  ["y", "やゆよ"],
-  ["r", "らりるれろ"],
-  ["w", "わを"],
-  ["n'", "ん"],
-];
-const ROMAJI_FIX = {
-  し: "shi", ち: "chi", つ: "tsu", ふ: "fu", じ: "ji", ぢ: "ji", づ: "zu", を: "o", ん: "n",
-  ゃ: "ya", ゅ: "yu", ょ: "yo",
-};
-const VOWEL = { あ: "a", い: "i", う: "u", え: "e", お: "o" };
-function romaji(ch, cons) {
-  if (ROMAJI_FIX[ch]) return ROMAJI_FIX[ch];
-  const v = VOWEL[ch];
-  return v ? cons + v : cons + "i";
-}
-const DAKU = { か: "が", き: "ぎ", く: "ぐ", け: "げ", こ: "ご", さ: "ざ", し: "じ", す: "ず", せ: "ぜ", そ: "ぞ", た: "だ", ち: "ぢ", つ: "づ", て: "で", と: "ど", は: "ば", ひ: "び", ふ: "ぶ", へ: "べ", ほ: "ぼ" };
-const HANDAKU = { は: "ぱ", ひ: "ぴ", ふ: "ぷ", へ: "ぺ", ほ: "ぽ" };
-const toKata = (s) => s.replace(/[\u3041-\u3096]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
-
-const kana = [];
-const push = (group, hira, roma) => kana.push({ group, hira, kata: toKata(hira), roma });
-
-for (const [cons, chars] of rows) for (const ch of chars) push("清音", ch, romaji(ch, cons));
-for (const [k, v] of Object.entries(DAKU)) push("濁音", v, romaji(k, k === "し" ? "j" : "g"));
-// 浊音罗马字按行修正
-for (const k of kana.filter((x) => x.group === "濁音")) {
-  const base = Object.entries(DAKU).find(([, v]) => v === k.hira)?.[0];
-  const line = "かさたは".includes(base) ? base : null;
-  const cons = { か: "g", さ: "z", た: "d", は: "b" }[line] ?? "g";
-  k.roma = romaji(base, cons);
-}
-for (const [k, v] of Object.entries(HANDAKU)) push("半濁音", v, romaji(k, "p"));
-const YOUON = ["き", "し", "ち", "に", "ひ", "み", "り", "ぎ", "じ", "び", "ぴ"];
-const YOUON_ROMA = { き: "ky", し: "sh", ち: "ch", に: "ny", ひ: "hy", み: "my", り: "ry", ぎ: "gy", じ: "j", び: "by", ぴ: "py" };
-for (const base of YOUON) for (const small of "ゃゅょ") push("拗音", base + small, YOUON_ROMA[base] + { ゃ: "a", ゅ: "u", ょ: "o" }[small]);
+const kana = buildKana();
 fs.writeFileSync(path.join(OUT, "kana.json"), JSON.stringify(kana));
 
 // ---------- 词表精简版（点击查词用） ----------
@@ -308,6 +265,13 @@ for (const u of units) {
     first: ws.slice(0, 3).map((w) => w.w).join("・"),
   });
 }
+// ---------- 000 号课：五十音入门（插在 u001 之前，u001+ 编号不变） ----------
+const u000 = buildKanaUnit(kana, hashSeed, shuffleWith);
+fs.writeFileSync(path.join(OUT, "units", "u000.json"), JSON.stringify(u000));
+index.unshift({
+  id: "u000", level: "N5", stage: 1, n: 0,
+  g: ["五十音"], wc: 0, sc: 0, first: "あ・か・さ",
+});
 fs.writeFileSync(path.join(OUT, "index.json"), JSON.stringify(index));
 // ---------- 语法手册 + 听力库 + 短语手册 ----------
 fs.writeFileSync(path.join(OUT, "grammar.json"), JSON.stringify(grammarList));

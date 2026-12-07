@@ -219,10 +219,28 @@ progress { width: 100%; height: 8px; accent-color: var(--accent); }
 .rate .easy { border-color: var(--ok); color: var(--ok); }
 .bigword { font-family: var(--font-display); font-size: 46px; font-weight: 700; text-align: center; padding: 30px 0 10px; }
 
-.kana-grid { display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
-.kana { text-align: center; padding: 10px 4px; background: var(--panel2); border-radius: 10px; cursor: pointer; }
-.kana .k { font-family: var(--font-display); font-size: 24px; line-height: 1.2; }
-.kana .a { font-size: 11px; color: var(--muted); }
+/* 五十音 行 × 段表格（行名在左、段名在上，平/片同格） */
+.ktable-wrap { overflow-x: auto; }
+.ktable { border-collapse: separate; border-spacing: 3px; margin: 4px 0 10px; }
+.ktable th { font-size: 11px; color: var(--muted); font-weight: 600; padding: 3px 6px; }
+.ktable th.dan { font-family: var(--font-jp); font-size: 13px; color: var(--ink2); }
+.ktable th.gyo { font-family: var(--font-jp); font-size: 13px; color: var(--accent); padding-right: 8px; white-space: nowrap; }
+.ktable-title { margin: 18px 0 6px; }
+.ktable-note { font-size: 12px; color: var(--muted); margin: 2px 0 8px; }
+/* u000 五十音课：目标/要点行 */
+.goal-row { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0; }
+.goal-ic { width: 26px; height: 26px; border-radius: 8px; background: var(--accent-soft); color: var(--accent);
+           display: flex; align-items: center; justify-content: center; font-size: 13px; flex: none; }
+.goal-ic.jp { font-family: var(--font-jp); }
+.kcell { width: 104px; height: 78px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+         text-align: center; vertical-align: middle; cursor: pointer; }
+.kcell:hover { border-color: var(--accent); background: var(--accent-soft); }
+.kcell.dim { opacity: .38; }
+.kvoid { width: 104px; height: 78px; text-align: center; vertical-align: middle; color: var(--line2); }
+.kcell .pair { display: flex; align-items: baseline; justify-content: center; gap: 7px; }
+.kcell .hira { font-family: var(--font-jp); font-size: 23px; }
+.kcell .kata { font-family: var(--font-jp); font-size: 17px; color: var(--accent); opacity: .85; }
+.kcell .kroma { font-size: 10px; color: var(--muted); letter-spacing: .04em; }
 .empty { text-align: center; color: var(--muted); padding: 40px 0; }
 
 /* 桌面版跑在备用端口时的提醒条 */

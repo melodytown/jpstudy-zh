@@ -33,7 +33,7 @@ export async function render(view) {
 
   function drawList() {
     listHost.textContent = "";
-    const us = index.filter((u) => level === "全部" || u.level === level);
+    const us = index.filter((u) => (level === "全部" || u.level === level) && u.sc > 0);
     listHost.append(el("div", { class: "rd-list" }, us.slice(0, 60).map((u) =>
       el("div", {
         class: "rd-card", onclick: () => openRead(view, index, u.id),
