@@ -5,7 +5,7 @@ import path from "node:path";
 import { conjugate, toSurface } from "./lib/conjugate.mjs";
 import { completeRuby } from "./lib/furigana.mjs";
 import { buildKana, buildKanaUnit } from "./lib/kana.mjs";
-import { pickDistractors, generateDistractors, coarsePos, meaningKey } from "./lib/drills.mjs";
+import { generateDistractors } from "./lib/drills.mjs";
 import { buildSegmenter } from "./lib/tokenize.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -85,27 +85,6 @@ const FORM_ASK = [
 ];
 const PARTICLES = new Set(["は", "が", "を", "に", "で", "と", "も", "の", "へ", "や", "から", "まで", "より"]);
 
-// 生成式干扰项的替换词表：按词性预分组（含 freqRank，常用词优先）
-const WORDS_BY_CLS = new Map();
-for (const w of words) {
-  if (!w.zh) continue;
-  const cls = coarsePos(w);
-  if (!WORDS_BY_CLS.has(cls)) WORDS_BY_CLS.set(cls, []);
-  WORDS_BY_CLS.get(cls).push(w);
-}
-
-// 听力干扰项兜底池：全库句子（选项是中文义，无生词约束；池大才挑得出像的）
-const SENT_POOL = [];
-{
-  const seenPool = new Set();
-  for (const u of units) for (const s of u.sentences ?? []) {
-    if (!s.ja || !s.zh) continue;
-    const k = meaningKey(s.zh);
-    if (seenPool.has(k)) continue;
-    seenPool.add(k);
-    SENT_POOL.push({ ja: s.ja, zh: s.zh });
-  }
-}
 
 function buildDrills(unit) {
   const drills = [];
@@ -183,30 +162,15 @@ function buildDrills(unit) {
     if (pairs.length >= 3) drills.push({ type: "match", pairs });
   }
 
-  // 6) 听力题：听 TTS 选中文义（干扰项 = 生成的最小对立体，语料兜底；听懂一个词不足以排除）
+  // 6) 听力题：听 TTS 选中文义（干扰项 = 生成标准下的最小对立体，必须听清全句才能排除）
   let q = 0;
   for (const s of unit.sentences) {
     if (q >= 2) break;
     if (!s.ja || s.ja.length > 30 || !s.zh) continue;
     const seed = hashSeed(`listen|${unit.id}|${s.ja}`);
-    const distract = [];
-    const seen = new Set([meaningKey(s.zh)]);
-    const add = (zh) => {
-      const k = meaningKey(zh);
-      if (zh && !seen.has(k)) { seen.add(k); distract.push(zh); }
-    };
-    // 1) 生成式：换词/否定/人称翻转的最小对立体
+    // 关系混淆/性别替换/同类词槽位替换（生成标准见 lib/drills.mjs）；凑不满 3 个干扰项就不出题
     const heads = (s.wordIds ?? []).map((id) => byId.get(id)).filter(Boolean);
-    for (const zh of generateDistractors(
-      { ja: s.ja, zh: s.zh }, heads, WORDS_BY_CLS, 3,
-    )) add(zh);
-    // 2) 语料兜底：全库句子按迷惑度取最像的
-    if (distract.length < 3) {
-      for (const t of pickDistractors(s, SENT_POOL, 8)) {
-        add(t.zh);
-        if (distract.length === 3) break;
-      }
-    }
+    const distract = generateDistractors({ ja: s.ja, zh: s.zh }, heads, 3);
     if (distract.length < 3) continue;
     drills.push({
       type: "listen",
