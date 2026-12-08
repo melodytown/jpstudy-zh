@@ -1,0 +1,57 @@
+name: pages
+
+# 推到 main 就把 site/ 发布到 GitHub Pages——iPhone「添加到主屏幕」（PWA）的托管端。
+#   1) 不跑流水线、不做构建：站点是纯静态，仓库里提交的 site/ 就是完整发布物（N5 数据+音频 ~46MB）
+#   2) 只发布 site/ 目录，desktop/ 与仓库其余部分不进站点
+#   3) iOS 端使用方式见 README「手机上用」：Safari 打开 → 分享 → 添加到主屏幕
+#
+# 为什么只带 N5 音频：全量音频 ~385MB，超 GitHub Pages 的 1GB 站点软限还费流量（100GB/月）；
+# 全量音频只进桌面版安装包（见 release.yml）。将来要全量再迁 Cloudflare Pages（流量无限）。
+#
+# 一次性前置：仓库 Settings → Pages → Build and deployment → Source 选「GitHub Actions」。
+# 部署地址：https://melodytown.github.io/jpstudy-zh/ （sw.js 的缓存 10 分钟内自动过期，改完即更新）。
+
+on:
+  push:
+    branches: ["main"]
+    paths: ["site/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 同时推两次时排队部署，不取消进行中的——Pages 部署被中途取消会留下半成品
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # 手动触发只允许从 main 跑：防止在特性分支上点 Run workflow 把未合并的站点发上线
+    if: ${{ github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # 与 desktop/package.sh 同一逻辑：发布物缺 index.json 就是空壳，宁可红灯也不发空站
+      - name: 校验发布物
+        run: |
+          test -f site/index.html
+          test -f site/data/index.json
+          test -f site/sw.js
+          test -f site/manifest.json
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      - id: deployment
+        uses: actions/deploy-pages@v5
