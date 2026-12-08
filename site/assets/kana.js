@@ -1,6 +1,6 @@
 // 五十音表（路由视图）：行 × 段标准表格，平/片假名同格对照（方案 B）
 // 行 = 辅音（あ行〜わ行）、段 = 元音（あ段〜お段），格内 平(大)・片(小)・罗马字，点格朗读
-import { el, getJSON, speak, japaneseVoice, TTS_HINT } from "./lib.js";
+import { el, getJSON, speak, japaneseVoice, voicesReady, voicesGaveUp, onVoicesReady, TTS_HINT } from "./lib.js";
 
 const GYO_ORDER = {
   清音: ["あ", "か", "さ", "た", "な", "は", "ま", "や", "ら", "わ", "ん"],
@@ -78,12 +78,23 @@ export async function render(view) {
     kanaGrid(kana),
   );
 
-  const voice = japaneseVoice();
-  view.append(el("div", { class: "dim small", style: "margin-top:10px" },
-    voice ? `点格可朗读（系统语音：${voice.name}）` : "点格可朗读，但需要先安装日语语音"));
-  if (!voice) {
-    view.append(el("div", { class: "card small", style: "margin-top:10px" },
-      el("div", {}, "当前系统没有日语语音，点了不会出声。"),
-      el("div", { class: "dim", style: "margin-top:4px" }, TTS_HINT)));
-  }
+  const voiceInfo = el("div", { class: "dim small", style: "margin-top:10px" });
+  const voiceCard = el("div", { class: "card small", style: "margin-top:10px" });
+  const refreshVoiceInfo = () => {
+    const voice = japaneseVoice();
+    const known = voicesReady() || voicesGaveUp(); // 已就绪或确认拿不到 → 才能下结论
+    voiceInfo.textContent = voice
+      ? `点格可朗读（系统语音：${voice.name}）`
+      : known ? "点格可朗读，但需要先安装日语语音" : "点格可朗读（正在检测系统语音…）";
+    voiceCard.textContent = "";
+    if (!voice && known) {
+      voiceCard.append(
+        el("div", {}, "当前系统没有日语语音，点了不会出声。"),
+        el("div", { class: "dim", style: "margin-top:4px" }, TTS_HINT));
+    }
+    voiceCard.hidden = voiceCard.children.length === 0; // 有语音时不挂空卡片
+  };
+  refreshVoiceInfo();
+  onVoicesReady(refreshVoiceInfo); // 语音表在 Safari/iOS 上异步加载，就绪后补一次
+  view.append(voiceInfo, voiceCard);
 }

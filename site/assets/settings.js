@@ -1,5 +1,5 @@
 // 设置（路由视图）：朗读语速/音色、进度备份、数据概况
-import { el, speak, japaneseVoice, TTS_HINT, toast } from "./lib.js";
+import { el, speak, japaneseVoice, jaVoices, voicesReady, voicesGaveUp, onVoicesReady, TTS_HINT, toast } from "./lib.js";
 import { stats, completedUnits, exportProgress, importProgress, clearProgress } from "./srs.js";
 
 export async function render(view) {
@@ -42,20 +42,25 @@ export async function render(view) {
   ));
 
   // —— 朗读 ——
-  const voice = japaneseVoice();
   const rate = Number(localStorage.getItem("ttsRate")) || 0.9;
   const rateLabel = el("span", { class: "dim small" }, `${rate.toFixed(2)}x`);
   const voiceSel = el("select", {
     onchange: (e) => { localStorage.setItem("ttsVoice", e.target.value); toast("音色已保存"); },
   });
-  if (typeof speechSynthesis !== "undefined") {
-    for (const v of speechSynthesis.getVoices().filter((v) => /^ja([-_]|$)/i.test(v.lang))) {
+  const voiceLine = el("div", { class: "d" }, "");
+  const refreshVoices = () => {
+    const voice = japaneseVoice();
+    voiceLine.textContent = voice ? `当前音色：${voice.name}` : ((voicesReady() || voicesGaveUp()) ? TTS_HINT : "正在检测系统语音…");
+    voiceSel.textContent = "";
+    for (const v of jaVoices()) {
       voiceSel.append(el("option", { value: v.name, selected: voice?.name === v.name ? "" : undefined }, v.name));
     }
-  }
+  };
+  refreshVoices();
+  onVoicesReady(refreshVoices); // 语音表在 Safari/iOS 上异步加载，就绪后补一次
   view.append(el("div", { class: "card set-group" },
     el("h3", {}, "朗读"),
-    el("div", { class: "d" }, voice ? `当前音色：${voice.name}` : TTS_HINT),
+    voiceLine,
     el("label", { class: "inline" }, "语速 ",
       el("input", {
         type: "range", min: "0.5", max: "1.3", step: "0.05", value: String(rate),
