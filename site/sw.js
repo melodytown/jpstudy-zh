@@ -9,7 +9,7 @@
 //   Google Fonts                     stale-while-revalidate —— 离线自动回退系统字体（站点本来就有兜底）
 //
 // 注意：不缓存 site/data 之外的任何动态内容；学习进度在 IndexedDB，与 SW 无关。
-const SHELL = "jpstudy-shell-v2"; // v2：窄屏词汇表/语法行堆叠修复（CSS 一并刷新）
+const SHELL = "jpstudy-shell-v3"; // v3：窄屏课程地图行/课程卡适配（v2：词汇表/语法行堆叠）
 const DATA = "jpstudy-data-v1";
 const MEDIA = "jpstudy-media-v1";
 const FONTS = "jpstudy-fonts-v1";

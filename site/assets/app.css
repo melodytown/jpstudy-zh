@@ -817,3 +817,21 @@ label.inline { display: flex; align-items: center; gap: 10px; font-size: .9rem; 
 .theme-chip.active { border-color: var(--accent); background: var(--accent-soft); }
 .theme-chip .dots { display: flex; gap: 4px; }
 .theme-chip .dots i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); }
+
+/* ============ 窄屏收尾：首页课程地图行 / 课程卡网格 ============ */
+/* 位置必须在 ≤900px 块之后：.map-card .map-row 的列宽覆盖同特异性，靠源顺序取胜 */
+@media (max-width: 560px) {
+  /* 地图行四列（标签/进度条/计数/达标胶囊）在手机上挤没进度条，改两行 */
+  .map-row, .map-card .map-row {
+    grid-template-columns: 1fr auto auto;
+    grid-template-areas: "ml mc bd" "bar bar bar";
+    gap: 6px 10px;
+  }
+  .map-row .ml { grid-area: ml; }
+  .map-row .mbar { grid-area: bar; }
+  .map-row .mc { grid-area: mc; }
+  .map-row > .badge { grid-area: bd; }
+
+  /* 课程卡两列在手机上每张仅 ~170px，转单列 */
+  .unit-grid { grid-template-columns: 1fr; }
+}
