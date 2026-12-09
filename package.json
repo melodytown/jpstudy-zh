@@ -20,6 +20,7 @@
     "test:furigana": "node scripts/test-furigana.mjs",
     "test:kana": "node scripts/test-kana.mjs",
     "test:drills": "node scripts/test-drills.mjs",
+    "test:tts": "node scripts/test-tts.mjs",
     "test:phrases": "node scripts/test-phrases.mjs",
     "test:site": "node scripts/check-determinism.mjs",
     "08": "node scripts/08-site.mjs",
