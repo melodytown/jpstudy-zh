@@ -21,6 +21,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read # 查产物可见性（下方等待步骤）
 
 # 同时推两次时排队部署，不取消进行中的——Pages 部署被中途取消会留下半成品
 concurrency:
@@ -35,7 +36,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment-retry.outputs.page_url || steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -53,5 +54,27 @@ jobs:
         with:
           path: site
 
+      # deploy-pages#451（已知 bug）：upload 后立刻 deploy 会间歇报「Found 0 artifact(s)」——
+      # 产物元数据可见性滞后。先轮询到可见再部署；仍失败则等 60s 重试一次部署。
+      - name: 等待产物元数据可见
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 24); do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq '.total_count' 2>/dev/null || echo 0)
+            echo "attempt $i: visible=$n"
+            [ "$n" -ge 1 ] && exit 0
+            sleep 5
+          done
+          echo "::warning::产物 2 分钟后仍不可见，继续尝试部署（交给重试兜底）"
+
       - id: deployment
+        uses: actions/deploy-pages@v5
+
+      - name: 等待后重试部署
+        if: failure()
+        run: sleep 60
+
+      - id: deployment-retry
+        if: failure()
         uses: actions/deploy-pages@v5
