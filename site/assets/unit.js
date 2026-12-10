@@ -19,7 +19,7 @@ function playTrack(label, ico, { audio, text, slow }) {
         el("span", { class: "ico", html: ico }), label)
       : el("button", { class: "play-btn tts", title: `${label}没有录音，用系统语音朗读`, onclick: () => speak(text) },
         el("span", { class: "ico", html: ico }), label),
-    el("button", { class: "play-btn mini", title: `${label}慢速朗读（系统语音）`, onclick: () => speak(slow, { rate: 0.6 }) }, "0.5×"));
+    el("button", { class: "play-btn mini", title: `${label}慢速朗读（系统语音）`, onclick: () => speak(slow, { rate: 0.6 }) }, "0.6×"));
 }
 
 // 词性 chip：按「・」首段归类（名/代 → 名，*動 → 动，*形/連体 → 形，其余中性）
