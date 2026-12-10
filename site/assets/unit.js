@@ -8,7 +8,7 @@ import {
 import { runExercises } from "./exercises.js";
 import { kanaGrid } from "./kana.js";
 
-// 朗读列：词/例句 双轨播放组——有录音放录音，没录音退回系统语音；0.5× 慢速恒为系统语音。
+// 朗读列：词/例句 双轨播放组——有录音放录音，没录音退回系统语音；0.6× 慢速恒为系统语音。
 const ICO_WORD = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
 const ICO_SENT = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3v4l4-4h9a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1z"/><path d="M7.5 8.5h9M7.5 12h6"/></svg>';
 
