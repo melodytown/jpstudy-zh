@@ -8,18 +8,16 @@ import {
 import { runExercises } from "./exercises.js";
 import { kanaGrid } from "./kana.js";
 
-// 朗读列：词/例句 双轨播放组——有录音放录音，没录音退回系统语音；0.6× 慢速恒为系统语音。
+// 朗读列：词/例句 双轨播放——有录音放录音，没录音退回系统语音。
 const ICO_WORD = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
 const ICO_SENT = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3v4l4-4h9a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1z"/><path d="M7.5 8.5h9M7.5 12h6"/></svg>';
 
-function playTrack(label, ico, { audio, text, slow }) {
-  return el("div", { class: "play-track" },
-    audio
-      ? el("button", { class: "play-btn", title: `播放${label}录音`, onclick: () => playAudio(audio) },
-        el("span", { class: "ico", html: ico }), label)
-      : el("button", { class: "play-btn tts", title: `${label}没有录音，用系统语音朗读`, onclick: () => speak(text) },
-        el("span", { class: "ico", html: ico }), label),
-    el("button", { class: "play-btn mini", title: `${label}慢速朗读（系统语音）`, onclick: () => speak(slow, { rate: 0.6 }) }, "0.6×"));
+function playBtn(label, ico, { audio, text }) {
+  return audio
+    ? el("button", { class: "play-btn", title: `播放${label}录音`, onclick: () => playAudio(audio) },
+      el("span", { class: "ico", html: ico }), label)
+    : el("button", { class: "play-btn tts", title: `${label}没有录音，用系统语音朗读`, onclick: () => speak(text) },
+      el("span", { class: "ico", html: ico }), label);
 }
 
 // 词性 chip：按「・」首段归类（名/代 → 名，*動 → 动，*形/連体 → 形，其余中性）
@@ -217,8 +215,8 @@ export async function render(view, { id = "u001" }) {
         : el("span", { class: "ex-zh" }, "—")),
       el("td", {},
         el("div", { class: "play-stack" },
-          playTrack("词", ICO_WORD, { audio: w.audio, text: w.w, slow: w.r || w.w }),
-          ex ? playTrack("例句", ICO_SENT, { audio: ex.audio, text: ex.ja, slow: ex.ja }) : null)),
+          playBtn("词", ICO_WORD, { audio: w.audio, text: w.w }),
+          ex ? playBtn("例句", ICO_SENT, { audio: ex.audio, text: ex.ja }) : null)),
     ));
   }
   view.append(el("div", { class: "card", style: "padding:8px 12px" }, table));
