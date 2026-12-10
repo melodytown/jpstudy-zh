@@ -1,12 +1,26 @@
 // 课详情（路由视图）
 // 版式 1:1 对齐参考站 lesson 页：面包屑 → 黄导语 → 词汇表(四列) → 精读(对话式) →
 // 语法框 → 提示框 → 生活任务卡 → 练习(6 题型引擎, ≥70% 达标) → 底部导航
-import { el, getJSON, rubySpan, audioBtn, toast, speak, furiganaToRuby } from "./lib.js";
+import { el, getJSON, rubySpan, audioBtn, playAudio, toast, speak, furiganaToRuby } from "./lib.js";
 import {
   ensureUnitCards, completedUnits, unitProgress, saveScore, markTask, PASS_SCORE,
 } from "./srs.js";
 import { runExercises } from "./exercises.js";
 import { kanaGrid } from "./kana.js";
+
+// 朗读列：词/例句 双轨播放组——有录音放录音，没录音退回系统语音；0.5× 慢速恒为系统语音。
+const ICO_WORD = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+const ICO_SENT = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3v4l4-4h9a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1z"/><path d="M7.5 8.5h9M7.5 12h6"/></svg>';
+
+function playTrack(label, ico, { audio, text, slow }) {
+  return el("div", { class: "play-track" },
+    audio
+      ? el("button", { class: "play-btn", title: `播放${label}录音`, onclick: () => playAudio(audio) },
+        el("span", { class: "ico", html: ico }), label)
+      : el("button", { class: "play-btn tts", title: `${label}没有录音，用系统语音朗读`, onclick: () => speak(text) },
+        el("span", { class: "ico", html: ico }), label),
+    el("button", { class: "play-btn mini", title: `${label}慢速朗读（系统语音）`, onclick: () => speak(slow, { rate: 0.6 }) }, "0.5×"));
+}
 
 // 词性 chip：按「・」首段归类（名/代 → 名，*動 → 动，*形/連体 → 形，其余中性）
 function posChip(pos) {
@@ -202,12 +216,12 @@ export async function render(view, { id = "u001" }) {
           el("div", { class: "ex-zh" }, ex.zh))
         : el("span", { class: "ex-zh" }, "—")),
       el("td", {},
-        w.audio ? audioBtn(w.audio) : el("button", { class: "play", title: "系统语音朗读", onclick: () => speak(w.w) }, "🗣"),
-        el("button", { class: "play", title: "慢速", onclick: () => speak(w.r || w.w, { rate: 0.6 }) }, "🐢")),
+        el("div", { class: "play-stack" },
+          playTrack("词", ICO_WORD, { audio: w.audio, text: w.w, slow: w.r || w.w }),
+          ex ? playTrack("例句", ICO_SENT, { audio: ex.audio, text: ex.ja, slow: ex.ja }) : null)),
     ));
   }
   view.append(el("div", { class: "card", style: "padding:8px 12px" }, table));
-
   // —— 2. 精读：对话式行（交替底色，1:1 参考站 .dialogue/.dline） ——
   view.append(secTitle(2, "精读", "ほんぶん"));
   const dialog = el("div", { class: "dialogue card" });
