@@ -1,7 +1,7 @@
-// 首页（路由视图）：start-card（自动定位下一课）+ hero-row（每日一词 / 课程地图）+ 探索胶囊
+// 首页（路由视图）：start-card（自动定位下一课）+ 打卡印章卡 + hero-row（每日一词 / 课程地图）+ 探索胶囊
 // 版式 1:1 对齐参考站 home 页
 import { el, getJSON, toast, speak, playAudio } from "./lib.js";
-import { stats, completedUnits, unitProgress, exportProgress, importProgress, NEW_PER_SESSION } from "./srs.js";
+import { stats, completedUnits, unitProgress, exportProgress, importProgress, NEW_PER_SESSION, checkinState, checkinToday } from "./srs.js";
 
 const LEVEL_NAME = { N5: "N5 · 入门", N4: "N4 · 基础", N3: "N3 · 中级", N2: "N2 · 中上", N1: "N1 · 高级" };
 
@@ -14,8 +14,8 @@ function wordOfTheDay(words) {
 }
 
 export async function render(view) {
-  const [index, done, st, prog, wordsLite] = await Promise.all([
-    getJSON("data/index.json"), completedUnits(), stats(), unitProgress(), getJSON("data/words-lite.json"),
+  const [index, done, st, prog, wordsLite, ci] = await Promise.all([
+    getJSON("data/index.json"), completedUnits(), stats(), unitProgress(), getJSON("data/words-lite.json"), checkinState(),
   ]);
   const next = index.find((u) => !done.has(u.id)) ?? index[0];
   view.textContent = "";
@@ -35,6 +35,9 @@ export async function render(view) {
     ),
   );
   view.append(start);
+
+  // —— 打卡栏目：印章卡（手动 + 完成一课自动盖章）——
+  view.append(stampCard(ci));
 
   // —— hero-row：每日一词 + 课程地图 ——
   const w = wordOfTheDay(wordsLite);
@@ -79,6 +82,44 @@ export async function render(view) {
     el("button", { class: "explore-chip", onclick: () => backup() }, "导出进度"),
     el("button", { class: "explore-chip", onclick: () => restore() }, "导入进度"),
   ));
+}
+
+/** 打卡栏目 · 印章卡：朱印连续天数 + 本周 7 格印章 + 盖章按钮 */
+function stampCard(ci) {
+  const weekCount = ci.week.filter((d) => d.done).length;
+  const cells = ci.week.map((d) => el("div", { class: `sc-cell${d.done ? "" : d.isToday ? " today" : " todo"}` },
+    el("div", { class: "seal" }, d.done ? "✓" : d.isToday ? "今" : "·"),
+    el("div", { class: "wd" }, d.label),
+  ));
+
+  const btn = el("button", { class: `sc-stamp-btn${ci.today ? " done" : ""}` }, ci.today ? "✓\n已打卡" : "盖章\n打卡");
+  const card = el("div", { class: "stamp-card card" },
+    el("div", { class: "sc-left" },
+      el("div", { class: "kicker" }, "打卡 · スタンプ"),
+      el("div", { class: "sc-hanko" },
+        el("div", { class: "d" }, String(ci.streak)),
+        el("div", { class: "t" }, "連続"),
+      ),
+      el("div", { class: "dim small" }, `连续打卡 ${ci.streak} 天 · 最长 ${ci.longest} 天`),
+    ),
+    el("div", { class: "sc-mid" },
+      el("div", { class: "kicker" }, "本周印章 · 今週のスタンプ"),
+      el("div", { class: "sc-week" }, cells),
+      el("div", { class: "dim small" },
+        `本周已集 ${weekCount} 枚 · 本月 ${ci.monthCount} 天 · 累计 ${ci.total} 天`),
+    ),
+    el("div", { class: "sc-right" },
+      btn,
+      el("div", { class: "dim small" }, ci.today ? "今天也在坚持，真棒" : "完成一课自动盖章，也可手动打卡"),
+    ),
+  );
+  if (!ci.today) btn.addEventListener("click", async () => {
+    await checkinToday(false);
+    toast(`今日已打卡，连续 ${ci.streak + 1} 天`);
+    card.replaceWith(stampCard(await checkinState()));
+  });
+  else btn.disabled = true;
+  return card;
 }
 
 async function backup() {
