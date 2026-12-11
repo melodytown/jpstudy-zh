@@ -391,7 +391,7 @@ progress { width: 100%; height: 8px; accent-color: var(--accent); }
 .phase-block:not(.open) .unit-grid { display: none; }
 .unit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 4px 22px 22px; }
 .unit-card {
-  position: relative; display: block; padding: 18px 18px 14px;
+  position: relative; display: flex; flex-direction: column; padding: 18px 18px 14px;
   background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; color: var(--ink);
 }
 .unit-card:hover { border-color: var(--accent); text-decoration: none; }
@@ -401,12 +401,16 @@ progress { width: 100%; height: 8px; accent-color: var(--accent); }
   color: transparent; -webkit-text-stroke: 1.5px var(--line2);
 }
 .unit-shape { width: 14px; height: 14px; border: 2.5px solid var(--accent); margin-bottom: 10px; }
+.unit-shape.done {
+  width: auto; height: 14px; border: none; margin-bottom: 10px;
+  display: flex; align-items: center; color: var(--ok); font-size: 17px; font-weight: 700; line-height: 1;
+}
 .unit-shape.circle { border-radius: 50%; }
 .unit-shape.square { border-radius: 3px; }
 .unit-shape.tri { border: none; width: 0; height: 0; border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 14px solid var(--accent); }
 .unit-shape.diamond { border-radius: 3px; transform: rotate(45deg); }
 .uc-title { font-size: 1.02rem; font-weight: 600; line-height: 1.45; padding-right: 46px; }
-.uc-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.uc-foot { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 12px; }
 .progress-pill { flex: 1; height: 6px; background: var(--panel3); border-radius: 3px; overflow: hidden; }
 .progress-pill i { display: block; height: 100%; background: var(--ok); border-radius: 3px; }
 

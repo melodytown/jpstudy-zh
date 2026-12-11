@@ -56,7 +56,7 @@ function unitCard(u, st) {
   const pillPct = st?.done ? 100 : st?.best ?? 0;
   return el("a", { class: "unit-card", href: `#/unit/${u.id}` },
     el("div", { class: "unit-num" }, num),
-    el("div", { class: `unit-shape ${shape}` }),
+    el("div", { class: st?.done ? "unit-shape done" : `unit-shape ${shape}` }, st?.done ? "✓" : null),
     el("div", { class: "uc-title jp" }, (u.g.join(" / ") || "词汇课").slice(0, 34)),
     el("div", { class: "dim small" }, u.first ? `${u.first}…` : ""),
     el("div", { class: "uc-foot" },
