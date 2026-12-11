@@ -4,6 +4,8 @@
 
 ### 排好课的日语自学站——打开就从今天这一课开始
 
+**[▶ 在线学习 → melodytown.github.io/jpstudy-zh](https://melodytown.github.io/jpstudy-zh/)**
+
 中文母语者的 **JLPT N5 → N1** 自学课程站：545 个单元按难度排好序，每课新词、**零生词例句**、练习与复习一步到位。
 
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
