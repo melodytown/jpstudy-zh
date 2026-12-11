@@ -133,7 +133,7 @@ async function renderKana(view, unit, { prev, next, done, st }) {
     const r = await ensureUnitCards(unit.id, []);
     completeBtn.disabled = true;
     completeBtn.textContent = "✓ 已完成";
-    toast(r.existed ? "已完成" : "本课已完成，进入下一课吧");
+    toast(r.existed ? "已完成" : `本课已完成${r.checkedIn ? "，今日已自动打卡" : ""}，进入下一课吧`);
     updateBadges();
   });
   view.append(el("div", { class: "foot-nav" },
@@ -323,7 +323,7 @@ export async function render(view, { id = "u001" }) {
     const r = await ensureUnitCards(unit.id, unit.words.map((w) => w.id));
     completeBtn.disabled = true;
     completeBtn.textContent = r.existed ? "这一课已经在复习里了" : `已加入 ${r.added} 张卡片`;
-    toast(r.existed ? "已存在" : `+${r.added} 张卡`);
+    toast(r.existed ? "已存在" : `+${r.added} 张卡${r.checkedIn ? "，今日已自动打卡" : ""}`);
     updateBadges();
   });
   view.append(el("div", { class: "foot-nav" },
