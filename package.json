@@ -23,6 +23,7 @@
     "test:tts": "node scripts/test-tts.mjs",
     "test:phrases": "node scripts/test-phrases.mjs",
     "test:site": "node scripts/check-determinism.mjs",
+    "test:checkin": "node scripts/test-checkin.mjs",
     "08": "node scripts/08-site.mjs",
     "data:site": "node scripts/08-site.mjs",
     "s1": "npm run data:site",
