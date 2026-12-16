@@ -24,6 +24,10 @@
     "test:phrases": "node scripts/test-phrases.mjs",
     "test:site": "node scripts/check-determinism.mjs",
     "test:checkin": "node scripts/test-checkin.mjs",
+    "test:stability": "node scripts/test-stability.mjs",
+    "test:pipeline": "node scripts/test-pipeline.mjs",
+    "test:modules": "node scripts/test-modules.mjs",
+    "typecheck": "tsc --project jsconfig.json",
     "08": "node scripts/08-site.mjs",
     "data:site": "node scripts/08-site.mjs",
     "s1": "npm run data:site",
@@ -33,5 +37,8 @@
     "version": "python desktop/app.py --version",
     "media:all": "node scripts/07-media.mjs --stage=5",
     "release:pull": "bash desktop/pull-release.sh"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
   }
 }

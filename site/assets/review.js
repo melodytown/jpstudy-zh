@@ -1,27 +1,41 @@
 // 复习（路由视图）：3D 闪卡 + FSRS 四档评分
 // 版式 1:1 对齐参考站 cards 页：.fc-stage 3D 翻转、正面词+音调提示+慢速键、
 // 背面暗色释义+读音+例句语境；队列=到期优先 + 新卡 3:1 混排（每轮最多 10 张新卡）
-import { el, getJSON, audioBtn, playAudio, speak } from "./lib.js";
-import { dueCards, newCards, rate, stats, preview, Rating, RATING_LABEL, NEW_PER_SESSION } from "./srs.js";
+import { el, toast } from "./core/dom.js";
+import { wordIndex } from "./domain/dictionary.js";
+import { getJSON } from "./core/resources.js";
+import { audioBtn, playWord, wordButton, slowButton } from "./components/audio-button.js";
+import { rubyFrag } from "./components/ruby.js";
+import { cardSummary, rate } from "./domain/review/cards.js";
+import { NEW_PER_SESSION } from "./domain/review/queue.js";
+import { preview, Rating, RATING_LABEL } from "./domain/review/scheduler.js";
 
 const RATINGS = [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy];
 
-let queue = [];
-let wordMap = null;
-let session = { done: 0, again: 0 };
-let current = null; // { row, revealed, els }
+// 同一单元的卡片共用 getJSON 的请求，各自更新仍在页面中的例句槽位。
+async function loadExample(row, slot) {
+  try {
+    const unit = row.unitId ? await getJSON(`data/units/${row.unitId}.json`) : null;
+    if (!slot.isConnected) return;
+    const ex = unit?.words.find(w => w.id === row.id)?.ex?.[0];
+    if (!ex) { slot.textContent = "这张卡没有例句语境"; return; }
+    slot.replaceChildren(
+      el("div", { class: "fc-ex jp" }, rubyFrag(ex.ruby)),
+      el("div", { class: "fc-exzh" }, ex.zh),
+      ...(ex.audio ? [audioBtn(ex.audio)] : []),
+    );
+  } catch {
+    if (slot.isConnected) slot.textContent = "例句暂时无法加载";
+  }
+}
 
-export async function render(view) {
-  queue = [];
-  session = { done: 0, again: 0 };
-  current = null;
-
-  const [due, fresh, st, wordsLite] = await Promise.all([
-    dueCards(), newCards(), stats(), getJSON("data/words-lite.json"),
-  ]);
-  wordMap = new Map(wordsLite.map((w) => [w.i, w]));
-  queue = buildQueue(due, fresh);
-  window.__updateDue?.(queue.length); // 徽标与「剩余」同口径同步
+/** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
+export async function render(view, { signal, updateDue, summary } = {}) {
+  const session = { done: 0, again: 0 };
+  let current = null;
+  const { queue, stats: st } = await (summary ?? cardSummary(true));
+  if (signal?.aborted) return;
+  updateDue?.(queue.length);
 
   view.textContent = "";
   if (!queue.length) {
@@ -40,179 +54,147 @@ export async function render(view) {
     return;
   }
 
+  const { byId: wordMap } = await wordIndex();
+  if (signal?.aborted) return;
+  const counter = el("span", { id: "counter", class: "dim small" });
+  const stage = el("div", { id: "stage" });
   view.append(el("div", { class: "row" },
     el("h1", {}, "复习"),
-    el("span", { class: "badge" }, `到期 ${due.length}`),
-    el("span", { class: "badge" }, `新卡 ${Math.min(fresh.length, NEW_PER_SESSION)}`),
+    el("span", { class: "badge" }, `到期 ${st.due}`),
+    el("span", { class: "badge" }, `新卡 ${Math.min(st.fresh, NEW_PER_SESSION)}`),
     el("div", { class: "spacer" }),
-    el("span", { id: "counter", class: "dim small" }),
-  ));
-  view.append(el("div", { id: "stage" }));
+    counter,
+  ), stage);
 
-  document.addEventListener("keydown", handleKey);
+  document.addEventListener("keydown", handleKey, { signal });
   showNext();
   return () => {
     document.removeEventListener("keydown", handleKey);
     current = null;
   };
-}
 
-// 到期优先 + 新卡 3:1 混排（每 3 张复习卡插 1 张新卡，新卡限额用完就全走复习）
-function buildQueue(due, fresh) {
-  const freshQ = fresh.slice(0, NEW_PER_SESSION);
-  const q = [];
-  let fi = 0;
-  due.forEach((row, k) => {
-    q.push(row);
-    if ((k + 1) % 3 === 0 && fi < freshQ.length) q.push(freshQ[fi++]);
-  });
-  while (fi < freshQ.length) q.push(freshQ[fi++]);
-  return q;
-}
-
-function handleKey(e) {
-  if (!current) return;
-  if (e.code === "Space") {
-    e.preventDefault();
-    if (!current.revealed) flip();
-    return;
-  }
-  if (current.revealed && ["1", "2", "3", "4"].includes(e.key)) submit(RATINGS[Number(e.key) - 1]);
-}
-
-function flip() {
-  if (!current || current.revealed) return;
-  current.revealed = true;
-  current.els.card.classList.add("flipped");
-  current.els.flipBtn.classList.add("hidden");
-  current.els.gradeBox.classList.remove("hidden");
-}
-
-// 例句语境：按卡片所属单元懒加载（getJSON 自带缓存，一轮最多多拉几个 15KB 的单元）
-const exCache = new Map();
-const exPending = new Map();
-function loadExample(row, slot) {
-  const cached = exCache.get(row.id);
-  if (cached) { renderExample(slot, cached); return; }
-  if (!row.unitId) {
-    slot.textContent = "";
-    slot.append(el("div", { class: "dim small" }, "这张卡没有例句语境"));
-    return;
-  }
-  if (exPending.has(row.unitId)) return;
-  exPending.set(row.unitId, getJSON(`data/units/${row.unitId}.json`).then((u) => {
-    for (const w of u.words ?? []) {
-      if (w.ex?.[0]) exCache.set(w.id, w.ex[0]);
+  function handleKey(e) {
+    if (!current) return;
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (!current.revealed) flip();
+      return;
     }
-    exPending.delete(row.unitId);
-    const ex = exCache.get(row.id);
-    if (ex && slot.isConnected) renderExample(slot, ex);
-  }).catch(() => exPending.delete(row.unitId)));
-}
+    if (current.revealed && ["1", "2", "3", "4"].includes(e.key)) submit(RATINGS[Number(e.key) - 1]);
+  }
 
-function renderExample(slot, ex) {
-  slot.textContent = "";
-  slot.append(
-    el("div", { class: "fc-ex jp" }, [...(ex.ruby ?? [])].map(([base, rt]) =>
-      rt ? el("ruby", {}, base, el("rt", {}, rt)) : document.createTextNode(base))),
-    el("div", { class: "fc-exzh" }, ex.zh),
-    ex.audio ? audioBtn(ex.audio) : null,
-  );
-}
+  function flip() {
+    if (!current || current.revealed) return;
+    current.revealed = true;
+    current.els.card.classList.add("flipped");
+    current.els.flipBtn.classList.add("hidden");
+    current.els.gradeBox.classList.remove("hidden");
+    // 保持在用户手势内触发，兼容手机浏览器的播放限制。
+    current.playWord();
+    if (matchMedia("(max-width: 560px)").matches) {
+      const { card, gradeBox } = current.els;
+      // 放得下整张卡时让评分区避开底栏，超长卡先读正文。
+      if (gradeBox.getBoundingClientRect().bottom - card.getBoundingClientRect().top <= innerHeight - 64) {
+        gradeBox.scrollIntoView({ block: "nearest" });
+      }
+    }
+  }
 
-function showNext() {
-  const row = queue.shift();
-  const stage = document.getElementById("stage");
-  const counter = document.getElementById("counter");
-  if (!row) {
-    document.removeEventListener("keydown", handleKey);
-    current = null;
+  function showNext() {
+    const row = queue.shift();
+    if (!row) {
+      document.removeEventListener("keydown", handleKey);
+      current = null;
+      stage.textContent = "";
+      stage.append(el("div", { class: "card ex-result" },
+        el("div", { class: "big" }, "完成"),
+        el("div", {}, `复习 ${session.done} 张，其中「完全忘了」${session.again} 张。`),
+        el("div", { class: "row", style: "margin-top:14px;justify-content:center" },
+          el("a", { class: "btn primary", href: "#/" }, "回课程"),
+          el("button", { onclick: () => location.reload() }, "再来一轮"),
+        ),
+      ));
+      if (counter) counter.textContent = "";
+      updateDue?.(); // 这一轮结束，按实际状态重算
+      return;
+    }
+
+    const w = wordMap.get(row.id);
+    if (!w) { showNext(); return; }
+    if (counter) counter.textContent = `剩余 ${queue.length + 1}`;
+    updateDue?.(queue.length + 1);
+
+    const isNew = row.card.state === 0;
     stage.textContent = "";
-    stage.append(el("div", { class: "card ex-result" },
-      el("div", { class: "big" }, "完成"),
-      el("div", {}, `复习 ${session.done} 张，其中「完全忘了」${session.again} 张。`),
-      el("div", { class: "row", style: "margin-top:14px;justify-content:center" },
-        el("a", { class: "btn primary", href: "#/" }, "回课程"),
-        el("button", { onclick: () => location.reload() }, "再来一轮"),
+
+    // —— 闪卡 ——
+    const front = el("div", { class: "fc-face fc-front" },
+      el("div", { class: "fc-tags" },
+        el("span", { class: "badge" }, isNew ? "新卡" : `第 ${(row.card.reps ?? 0) + 1} 次`),
+        w.p ? el("span", { class: "badge" }, `音调 ${w.p}`) : null),
+      el("div", { class: "fc-mid" },
+        el("div", { class: "w jp" }, w.w),
+        el("div", { class: "fc-tools" },
+          wordButton(w),
+          slowButton(w.r || w.w),
+        ),
       ),
-    ));
-    if (counter) counter.textContent = "";
-    window.__updateDue?.(); // 这一轮结束，按实际状态重算
-    return;
+      el("div", { class: "hint" }, "点卡片或按空格看答案"),
+    );
+
+    const back = el("div", { class: "fc-face fc-back" },
+      el("div", { class: "m jp" }, w.w),
+      el("div", { class: "m-read" }, [w.r, w.p ? `音调 ${w.p}` : ""].filter(Boolean).join(" · ")),
+      el("div", { class: "m-zh" }, w.z),
+      el("div", { class: "fc-ctx" },
+        el("div", { class: "fc-ctx-label" }, "例句语境"),
+        el("div", { class: "fc-ex-slot" }, el("div", { class: "dim small" }, "加载例句…"))),
+      el("div", { class: "fc-tools" }, wordButton(w)),
+    );
+
+    const card = el("div", { class: "fc-card" }, front, back);
+    card.addEventListener("click", flip);
+    const flipBtn = el("button", { class: "fc-flip-trigger" }, "显示答案（空格）");
+    flipBtn.addEventListener("click", (e) => { e.stopPropagation(); flip(); });
+
+    const gradeBox = el("div", { class: "fc-grade hidden" });
+    const pv = preview(row.card);
+    for (const r of RATINGS) {
+      const cls = r === Rating.Again ? "fg-again" : r === Rating.Hard ? "fg-hard" : r === Rating.Good ? "fg-good" : "fg-easy";
+      const b = el("button", { class: cls, onclick: () => submit(r) },
+        el("div", {}, RATING_LABEL[r]),
+        el("small", {}, pv?.[r] ?? ""));
+      gradeBox.append(b);
+    }
+
+    stage.append(el("div", { class: "fc-stage" }, card, flipBtn), gradeBox);
+    current = {
+      row, playWord: () => playWord(w), revealed: false,
+      els: { card, flipBtn, gradeBox },
+    };
+    loadExample(row, back.querySelector(".fc-ex-slot"));
   }
 
-  const w = wordMap.get(row.id);
-  if (!w) { showNext(); return; }
-  if (counter) counter.textContent = `剩余 ${queue.length + 1}`;
-  window.__updateDue?.(queue.length + 1);
-
-  const isNew = row.card.state === 0;
-  stage.textContent = "";
-
-  // —— 闪卡 ——
-  const front = el("div", { class: "fc-face fc-front" },
-    el("div", { class: "fc-tags" },
-      el("span", { class: "badge" }, isNew ? "新卡" : `第 ${(row.card.reps ?? 0) + 1} 次`),
-      w.p ? el("span", { class: "badge" }, `音调 ${w.p}`) : null),
-    el("div", { class: "fc-mid" },
-      el("div", { class: "w jp" }, w.w),
-      el("div", { class: "fc-tools" },
-        w.a
-          ? el("button", { class: "play", title: "播放", onclick: (e) => { e.stopPropagation(); playAudio(w.a); } }, "▶")
-          : el("button", { class: "play", title: "系统语音", onclick: (e) => { e.stopPropagation(); speak(w.w); } }, "🗣"),
-        el("button", { class: "play", title: "慢速", onclick: (e) => { e.stopPropagation(); speak(w.r || w.w, { rate: 0.6 }); } }, "🐢"),
-      ),
-    ),
-    el("div", { class: "hint" }, "点卡片或按空格看答案"),
-  );
-
-  const back = el("div", { class: "fc-face fc-back" },
-    el("div", { class: "m jp" }, w.w),
-    el("div", { class: "m-read" }, [w.r, w.p ? `音调 ${w.p}` : ""].filter(Boolean).join(" · ")),
-    el("div", { class: "m-zh" }, w.z),
-    el("div", { class: "fc-ctx" },
-      el("div", { class: "fc-ctx-label" }, "例句语境"),
-      el("div", { class: "fc-ex-slot" }, el("div", { class: "dim small" }, "加载例句…"))),
-    el("div", { class: "fc-tools" },
-      w.a
-        ? el("button", { class: "play", onclick: (e) => { e.stopPropagation(); playAudio(w.a); } }, "▶")
-        : el("button", { class: "play", onclick: (e) => { e.stopPropagation(); speak(w.w); } }, "🗣"),
-    ),
-  );
-
-  const card = el("div", { class: "fc-card" }, front, back);
-  card.addEventListener("click", flip);
-  const flipBtn = el("button", { class: "fc-flip-trigger" }, "显示答案（空格）");
-  flipBtn.addEventListener("click", (e) => { e.stopPropagation(); flip(); });
-
-  const gradeBox = el("div", { class: "fc-grade hidden" });
-  const pv = preview(row.card);
-  for (const r of RATINGS) {
-    const cls = r === Rating.Again ? "fg-again" : r === Rating.Hard ? "fg-hard" : r === Rating.Good ? "fg-good" : "fg-easy";
-    const b = el("button", { class: cls, onclick: () => submit(r) },
-      el("div", {}, RATING_LABEL[r]),
-      el("small", {}, pv?.[r] ?? ""));
-    gradeBox.append(b);
+  async function submit(rating) {
+    if (!current?.revealed || current.saving) return;
+    const pending = current;
+    const { row } = pending;
+    pending.saving = true;
+    let updated;
+    try {
+      updated = await rate(row, rating);
+    } catch {
+      pending.saving = false;
+      if (current === pending) toast("评分未保存，请重新评分");
+      return;
+    }
+    if (current !== pending) return; // 保存期间已离开本轮复习
+    current = null;
+    session.done++;
+    if (rating === Rating.Again) {
+      session.again++;
+      queue.push({ ...row, card: updated }); // 当轮重来，用新状态
+    }
+    showNext();
   }
-
-  stage.append(el("div", { class: "fc-stage" }, card, flipBtn), gradeBox);
-  current = {
-    row, revealed: false,
-    els: { card, flipBtn, gradeBox },
-  };
-  loadExample(row, back.querySelector(".fc-ex-slot"));
-}
-
-async function submit(rating) {
-  if (!current || !current.revealed) return;
-  const row = current.row;
-  current = null;
-  const updated = await rate(row, rating);
-  session.done++;
-  if (rating === Rating.Again) {
-    session.again++;
-    queue.push({ ...row, card: updated }); // 当轮重来，用新状态
-  }
-  window.__updateDue?.(); // 侧栏/底栏到期徽标即时刷新
-  showNext();
 }

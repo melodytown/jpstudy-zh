@@ -1,11 +1,17 @@
+import { preferences } from "./storage/preferences.js";
 // 课详情（路由视图）
 // 版式 1:1 对齐参考站 lesson 页：面包屑 → 黄导语 → 词汇表(四列) → 精读(对话式) →
-// 语法框 → 提示框 → 生活任务卡 → 练习(6 题型引擎, ≥70% 达标) → 底部导航
-import { el, getJSON, rubySpan, audioBtn, playAudio, toast, speak, furiganaToRuby } from "./lib.js";
-import {
-  ensureUnitCards, completedUnits, unitProgress, saveScore, markTask, PASS_SCORE,
-} from "./srs.js";
+// 语法框 → 提示框 → 生活任务卡 → 练习(7 题型引擎, ≥70% 达标) → 底部导航
+import { el, toast } from "./core/dom.js";
+import { getJSON } from "./core/resources.js";
+import { rubySpan, furiganaToRuby } from "./components/ruby.js";
+import { slowButton, audioBtn } from "./components/audio-button.js";
+import { playAudio } from "./services/audio.js";
+import { speak } from "./services/tts.js";
+import { progressForUnit, ensureUnitCards, saveScore, markTask } from "./domain/progress.js";
+import { PASS_SCORE } from "./domain/exercise.js";
 import { runExercises } from "./exercises.js";
+import { posLabel } from "./chinese.js";
 import { kanaGrid } from "./kana.js";
 
 // 朗读列：词/例句 双轨播放——有录音放录音，没录音退回系统语音。
@@ -24,7 +30,7 @@ function playBtn(label, ico, { audio, text }) {
 function posChip(pos) {
   const head = String(pos ?? "").split("・")[0];
   const cls = /[動]/.test(head) ? "v" : /[形]/.test(head) || head === "連体" ? "adj" : /[名代]/.test(head) ? "n" : "other";
-  return el("span", { class: `chip ${cls}` }, String(pos ?? "词").slice(0, 3));
+  return el("span", { class: `chip ${cls}`, title: posLabel(pos ?? "词") }, posLabel(head || "词"));
 }
 
 function secTitle(n, zh, de) {
@@ -34,9 +40,51 @@ function secTitle(n, zh, de) {
     el("em", { class: "de" }, ` ${de}`));
 }
 
+function appendFooter(view, prev, completeBtn, next) {
+  view.append(el("div", { class: "foot-nav" },
+    prev ? el("a", { href: `#/unit/${prev.id}` }, `← ${prev.id}`) : el("span", {}),
+    completeBtn,
+    next ? el("a", { href: `#/unit/${next.id}` }, `${next.id} →`) : el("span", {}),
+  ));
+}
+
+function appendPractice(view, unit, st, { signal, updateDue }) {
+  const topics = unit.kind === "kana"
+    ? "听音选假名 / 平片配对 / 音节拼读"
+    : "活用 / 助词 / 排序 / 配对 / 听音 / 跟读 / 中译日";
+  const history = st.best != null ? `　·　历史最好 ${st.best}%（${st.attempts} 次）` : "";
+  const host = el("div");
+  const intro = el("div", { class: "card" },
+    el("div", { class: "row" },
+      el("div", {},
+        el("div", {}, `共 ${unit.drills.length} 题 · ${topics}`),
+        el("div", { class: "dim small" }, `≥${PASS_SCORE}% 达标${history}`)),
+      el("div", { class: "spacer" }),
+      el("button", { class: "primary", onclick: () => {
+        intro.remove();
+        runExercises(host, unit.drills, { signal, onFinish });
+      } }, "开始练习"),
+    ),
+  );
+  view.append(intro, host);
+
+  async function onFinish(pct) {
+    try {
+      await saveScore(unit.id, pct);
+    } catch {
+      if (!signal?.aborted) toast("本次练习成绩未能保存");
+      return;
+    }
+    if (signal?.aborted) return;
+    toast(pct >= PASS_SCORE ? `达标！${pct}%` : `${pct}%，还差一点`);
+    updateDue?.();
+  }
+}
+
 // —— u000 五十音入门课 ——
-async function renderKana(view, unit, { prev, next, done, st }) {
+async function renderKana(view, unit, { prev, next, done, st, signal, updateDue }) {
   const kana = await getJSON("data/kana.json");
+  if (signal?.aborted) return;
   document.title = `${unit.id} · ${unit.title}`;
   view.textContent = "";
 
@@ -74,8 +122,7 @@ async function renderKana(view, unit, { prev, next, done, st }) {
     { label: "第 2 天", gyo: new Set(["な", "は", "ま", "や", "ら", "わ"]) },
     { label: "第 3 天", gyo: null }, // 全部（浊音/半浊音/拗音）
   ];
-  const dayKey = "kanaDay";
-  let day = Math.min(Math.max(Number(localStorage.getItem(dayKey) ?? 1), 1), 3);
+  let day = preferences.kanaDay();
   const dayBox = el("div", { class: "card" });
   const dayRow = el("div", { class: "row", style: "margin-bottom:10px" });
   const gridHost = el("div", {});
@@ -89,7 +136,7 @@ async function renderKana(view, unit, { prev, next, done, st }) {
   };
   DAYS.forEach((cfg, i) => {
     const b = el("button", { "data-day": i + 1 }, `${cfg.label}`);
-    b.addEventListener("click", () => { day = i + 1; localStorage.setItem(dayKey, day); drawGrid(); });
+    b.addEventListener("click", () => { day = i + 1; preferences.setKanaDay(day); drawGrid(); });
     dayRow.append(b);
   });
   dayBox.append(dayRow, gridHost);
@@ -98,23 +145,7 @@ async function renderKana(view, unit, { prev, next, done, st }) {
 
   // —— 3. 认读练习 ——
   view.append(secTitle(3, "认读练习", "れんどく"));
-  const exHost = el("div", {});
-  view.append(el("div", { class: "card" },
-    el("div", { class: "row" },
-      el("div", {},
-        el("div", {}, `共 ${unit.drills.length} 题 · 听音选假名 / 平片配对 / 音节拼读`),
-        el("div", { class: "dim small" }, `≥${PASS_SCORE}% 达标${st.best != null ? `　·　历史最好 ${st.best}%（${st.attempts} 次）` : ""}`)),
-      el("div", { class: "spacer" }),
-      el("button", { class: "primary", onclick: (e) => {
-        e.target.closest(".card").remove();
-        runExercises(exHost, unit.drills, { onFinish: async (pct) => {
-          await saveScore(unit.id, pct);
-          toast(pct >= PASS_SCORE ? `达标！${pct}%` : `${pct}%，还差一点`);
-          updateBadges();
-        }});
-      } }, "开始练习"),
-    ),
-  ), exHost);
+  appendPractice(view, unit, st, { signal, updateDue });
 
   // —— 4. 发音要点 ——
   view.append(secTitle(4, "发音要点", "はつおん"));
@@ -131,16 +162,13 @@ async function renderKana(view, unit, { prev, next, done, st }) {
   if (done) completeBtn.disabled = true;
   completeBtn.addEventListener("click", async () => {
     const r = await ensureUnitCards(unit.id, []);
+    if (signal?.aborted) return;
     completeBtn.disabled = true;
     completeBtn.textContent = "✓ 已完成";
     toast(r.existed ? "已完成" : `本课已完成${r.checkedIn ? "，今日已自动打卡" : ""}，进入下一课吧`);
-    updateBadges();
+    updateDue?.();
   });
-  view.append(el("div", { class: "foot-nav" },
-    prev ? el("a", { href: `#/unit/${prev.id}` }, `← ${prev.id}`) : el("span", {}),
-    completeBtn,
-    next ? el("a", { href: `#/unit/${next.id}` }, `${next.id} →`) : el("span", {}),
-  ));
+  appendFooter(view, prev, completeBtn, next);
 }
 
 function taskText(unit) {
@@ -154,20 +182,21 @@ function taskText(unit) {
   return templates[unit.index % templates.length];
 }
 
-export async function render(view, { id = "u001" }) {
-  const [unit, index, prog] = await Promise.all([
+/** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
+export async function render(view, { id = "u001", signal, updateDue } = {}) {
+  const [unit, index, st] = await Promise.all([
     getJSON(`data/units/${id}.json`),
     getJSON("data/index.json"),
-    unitProgress(),
+    progressForUnit(id),
   ]);
   const pos = index.findIndex((u) => u.id === id);
   const prev = index[pos - 1];
   const next = index[pos + 1];
-  const done = (await completedUnits()).has(id);
-  const st = prog.get(id) ?? {};
+  if (signal?.aborted) return;
+  const done = !!st.done;
 
   // —— 000 号课：五十音入门（无词/语法，专用版式） ——
-  if (unit.kind === "kana") return renderKana(view, unit, { prev, next, done, st });
+  if (unit.kind === "kana") return renderKana(view, unit, { prev, next, done, st, signal, updateDue });
 
   const title = unit.grammar.map((g) => g.pattern).join(" / ") || `第 ${unit.index} 课`;
   document.title = `${unit.id} · ${title}`;
@@ -233,7 +262,7 @@ export async function render(view, { id = "u001" }) {
           s.audio
             ? audioBtn(s.audio)
             : el("button", { class: "play", title: "系统语音朗读", onclick: () => speak(s.ja) }, "🗣"),
-          el("button", { class: "play", title: "慢速", onclick: () => speak(s.ja, { rate: 0.6 }) }, "🐢"),
+          slowButton(s.ja),
           s.src === "tatoeba" ? el("span", { class: "badge" }, "Tatoeba") : null),
       ),
     ));
@@ -286,6 +315,7 @@ export async function render(view, { id = "u001" }) {
   if (st.taskDone) taskBtn.disabled = true;
   taskBtn.addEventListener("click", async () => {
     await markTask(unit.id);
+    if (signal?.aborted) return;
     taskBtn.disabled = true;
     taskBtn.textContent = "✓ 已打卡";
     toast("生活任务已打卡");
@@ -293,27 +323,10 @@ export async function render(view, { id = "u001" }) {
   taskBox.append(el("div", { class: "row", style: "margin-top:12px" }, taskBtn));
   view.append(taskBox);
 
-  // —— 6. 练习（6 题型引擎） ——
+  // —— 6. 练习（7 题型引擎） ——
   const exSec = secTitle(tips.length ? 6 : 5, "练习", "れんしゅう");
   view.append(exSec);
-  const exHost = el("div", {});
-  const exIntro = el("div", { class: "card" },
-    el("div", { class: "row" },
-      el("div", {},
-        el("div", {}, `共 ${unit.drills.length} 题 · 活用 / 助词 / 中译日 / 排序 / 配对 / 听音 / 跟读`),
-        el("div", { class: "dim small" }, `≥${PASS_SCORE}% 达标${st.best != null ? `　·　历史最好 ${st.best}%（${st.attempts} 次）` : ""}`)),
-      el("div", { class: "spacer" }),
-      el("button", { class: "primary", onclick: (e) => {
-        e.target.closest(".card").remove();
-        runExercises(exHost, unit.drills, { onFinish: async (pct) => {
-          const r = await saveScore(unit.id, pct);
-          toast(pct >= PASS_SCORE ? `达标！${pct}%` : `${pct}%，还差一点`);
-          updateBadges();
-        }});
-      } }, "开始练习"),
-    ),
-  );
-  view.append(exIntro, exHost);
+  appendPractice(view, unit, st, { signal, updateDue });
 
   // —— 底部导航 ——
   const completeBtn = el("button", { class: "ghost" },
@@ -321,19 +334,11 @@ export async function render(view, { id = "u001" }) {
   if (done) completeBtn.disabled = true;
   completeBtn.addEventListener("click", async () => {
     const r = await ensureUnitCards(unit.id, unit.words.map((w) => w.id));
+    if (signal?.aborted) return;
     completeBtn.disabled = true;
     completeBtn.textContent = r.existed ? "这一课已经在复习里了" : `已加入 ${r.added} 张卡片`;
     toast(r.existed ? "已存在" : `+${r.added} 张卡${r.checkedIn ? "，今日已自动打卡" : ""}`);
-    updateBadges();
+    updateDue?.();
   });
-  view.append(el("div", { class: "foot-nav" },
-    prev ? el("a", { href: `#/unit/${prev.id}` }, `← ${prev.id}`) : el("span", {}),
-    completeBtn,
-    next ? el("a", { href: `#/unit/${next.id}` }, `${next.id} →`) : el("span", {}),
-  ));
-}
-
-// 完成/打卡后刷新侧栏到期徽标（app.js 挂在 window 上）
-function updateBadges() {
-  window.__updateDue?.();
+  appendFooter(view, prev, completeBtn, next);
 }

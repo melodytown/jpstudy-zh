@@ -1,0 +1,143 @@
+// 不需要浏览器或课程生成目录。检查模块边界、离线清单和学习规则。
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+
+const site = new URL("../site/", import.meta.url);
+const source = file => readFileSync(new URL(file, site), "utf8");
+
+test("单独导入学习数据模块不启动页面和语音服务", () => {
+  const code = `
+    const calls = [];
+    globalThis.document = { readyState: "complete", addEventListener: name => calls.push(name) };
+    globalThis.fetch = async url => { calls.push(url); return { ok: false }; };
+    globalThis.speechSynthesis = { getVoices: () => [{ lang: "ja-JP" }] };
+    await import("${site}assets/srs.js");
+    process.stdout.write(JSON.stringify(calls));
+  `;
+  assert.deepEqual(JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", code])), []);
+});
+
+test("业务模块与视图直接导入依赖，旧入口只保留兼容导出", () => {
+  for (const file of ["lib.js", "srs.js"]) {
+    assert.doesNotMatch(source("assets/" + file), /\bfunction\b/, file);
+  }
+  const files = readdirSync(new URL("assets/", site), { recursive: true });
+  for (const file of files.filter(f => f.endsWith(".js"))) {
+    const src = source("assets/" + file.replaceAll("\\", "/"));
+    assert.doesNotMatch(src, /window\.__updateDue|from ["']\.\/(lib|srs)\.js/, file);
+  }
+});
+
+test("离线安装清单覆盖所有站点模块", () => {
+  const worker = source("sw.js");
+  const files = readdirSync(new URL("assets/", site), { recursive: true });
+  for (const file of files.filter(f => f.endsWith(".js"))) {
+    assert.ok(worker.includes('"assets/' + file.replaceAll("\\", "/") + '"'), file);
+  }
+});
+
+test("偏好设置使用原来的键，损坏的 JSON 不会阻止加载", async () => {
+  const items = new Map([["lhBest", "bad"], ["favGrammar", '["g1"]'], ["ttsRate", "0.8"]]);
+  globalThis.localStorage = {
+    getItem: key => items.get(key) ?? null,
+    setItem: (key, value) => items.set(key, String(value)),
+  };
+  try {
+    const files = readdirSync(new URL("assets/", site), { recursive: true });
+    for (const name of files.filter(n => n.endsWith(".js") && !n.endsWith("preferences.js"))) {
+      assert.doesNotMatch(source("assets/" + name.replaceAll("\\", "/")), /localStorage\.(getItem|setItem)/, name);
+    }
+    const { preferences } = await import("../site/assets/storage/preferences.js");
+    assert.deepEqual(preferences.bestScores(), {});
+    assert.deepEqual(preferences.favorites(), ["g1"]);
+    assert.equal(preferences.speechRate(), 0.8);
+    preferences.setKanaDay(3);
+    assert.equal(items.get("kanaDay"), "3");
+    preferences.setLevelOpen("N5", false);
+    assert.equal(items.get("phaseOpen:N5"), "0");
+  } finally {
+    delete globalThis.localStorage;
+  }
+});
+
+test("词典按点击位置取最长词，阅读保留重复出现的词，重名取首条", async () => {
+  const { buildWordIndex } = await import("../site/assets/domain/dictionary.js");
+  const words = ["日本", "日本語", "本語", "語", "日本語"].map((w, i) => ({ w, i }));
+  const index = buildWordIndex(words);
+  assert.equal(index.byId.get(4), words[4]);
+  assert.equal(index.at("日本語の本", 2), words[1]);
+  assert.equal(index.at("語", 0), words[3]);
+  assert.equal(index.at("日本語の本", 4), undefined);
+  assert.deepEqual(index.matches("日本語と日本語").map(([at, len, w]) => [at, len, w.i]),
+    [[0, 3, 1], [4, 3, 1]]);
+});
+
+test("检索只对原数据归一化一次，保留顺序和结果上限", async () => {
+  const { searchIndex } = await import("../site/assets/domain/search.js");
+  let calls = 0;
+  const rows = ["ABC", "abc", "A", "bc", "abc"];
+  const search = searchIndex(rows, row => { calls++; return [row, "中文"]; });
+  assert.deepEqual(search("abc", 2), ["ABC", "abc"]);
+  assert.deepEqual(search("中文", 10), rows);
+  assert.deepEqual(search("c中", 10), []);
+  assert.equal(calls, rows.length);
+});
+
+test("课程缓存合并并发请求，保留近期课程和基础表，淘汰长期未访问的课程", async t => {
+  const { getJSON } = await import("../site/assets/core/resources.js");
+  const requests = new Map();
+  t.mock.method(globalThis, "fetch", async url => {
+    requests.set(url, (requests.get(url) ?? 0) + 1);
+    return { ok: true, json: async () => url.includes("units/") ? { drills: [] } : [] };
+  });
+  const unit = n => getJSON("data/units/u" + n + ".json");
+  const base = await getJSON("data/index.json");
+  const [first, shared] = await Promise.all([unit(1), unit(1)]);
+  assert.equal(first, shared);
+  for (let i = 2; i <= 64; i++) {
+    await unit(i);
+    assert.equal(await unit(1), first);
+  }
+  await unit(2);
+  assert.equal(await getJSON("data/index.json"), base);
+  assert.equal(requests.get("data/units/u1.json"), 1);
+  assert.equal(requests.get("data/units/u2.json"), 2);
+});
+
+test("单次卡片统计与复习顺序一致，区分到期、未到期与新卡", async () => {
+  const { summarizeCards } = await import("../site/assets/domain/review/cards.js");
+  const now = new Date(2026, 11, 16, 14);
+  const rows = [2, -2, 0, -3, -1].map(hour => ({
+    id: hour, card: { due: new Date(+now + hour * 3600000).toISOString(), state: 2 },
+  }));
+  rows[0].lastReview = now.toISOString();
+  rows.push(...Array.from({ length: 14 }, (_, i) => ({ id: "n" + i, card: { state: 0, due: now } })));
+  const { stats, queue } = summarizeCards(rows, true, now);
+  assert.deepEqual(stats, { total: 19, learned: 5, reviewedToday: 1, due: 4, fresh: 14 });
+  assert.deepEqual(queue.slice(0, 5).map(r => r.id), [-3, -2, -1, "n0", 0]);
+  assert.equal(queue.length, 14);
+  assert.deepEqual(summarizeCards(rows, false, now), { stats, queue: [] });
+});
+
+test("队列按 3:1 穿插，新卡最多 10 张，徽标与实际数量一致", async () => {
+  const s = await import("../site/assets/srs.js");
+  assert.equal(typeof s.buildQueue, "function");
+  const due = ["a", "b", "c", "d", "e", "f", "g"];
+  const fresh = Array.from({ length: 13 }, (_, i) => i);
+  const queue = s.buildQueue(due, fresh);
+  assert.deepEqual(queue, ["a","b","c",0,"d","e","f",1,"g",2,3,4,5,6,7,8,9]);
+  assert.equal(s.reviewCount({ due: due.length, fresh: fresh.length }), queue.length);
+  assert.equal(s.buildQueue([], fresh).length, 10);
+  assert.deepEqual(s.buildQueue(due, []), due);
+});
+
+test("打卡计算可指定当地日期，跨月和跨年不依赖数据库", async () => {
+  const s = await import("../site/assets/srs.js");
+  assert.equal(typeof s.summarizeCheckins, "function");
+  const rows = ["2025-12-30", "2025-12-31", "2026-01-01"].map(d => ({ id: "checkin:" + d }));
+  rows.push({ id: "u001" });
+  const state = s.summarizeCheckins(rows, new Date(2026, 0, 2, 0, 10));
+  assert.deepEqual([state.today, state.streak, state.longest, state.monthCount, state.total], [false, 3, 3, 1, 3]);
+});

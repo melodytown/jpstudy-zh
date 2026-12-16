@@ -1,13 +1,12 @@
 // 02-enrich.mjs —— 用 OpenJLPT + kanjium 补强 words.json，并单独导出语法点与汉字表
 // join 键：优先 (词形, 假名) 精确；退化为 (词形) 唯一命中；再做片假名→平假名归一化
+import { rawDirectory } from "./lib/inputs.mjs";
 import fs from "node:fs";
 import path from "node:path";
-import { createRequire } from "node:module";
 
-const require = createRequire(import.meta.url);
 const ROOT = path.resolve(import.meta.dirname, "..");
 const DATA = path.join(ROOT, "data");
-const OJ = path.join(ROOT, "raw/openjlpt/data/json");
+const OJ = path.join(rawDirectory(), "openjlpt/data/json");
 
 const toHira = (s) => (s || "").replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 const key = (w, r) => `${w}\u0000${toHira(r)}`;
@@ -96,7 +95,7 @@ const { DatabaseSync } = await (async () => {
 })();
 
 if (DatabaseSync) {
-  const db = new DatabaseSync(path.join(ROOT, "raw/kanjium/data/kanjidb.sqlite"), { readOnly: true });
+  const db = new DatabaseSync(path.join(rawDirectory(), "kanjium/data/kanjidb.sqlite"), { readOnly: true });
   const rows = db.prepare("select kanji, reading, annotated_acc, acc_pos from edict").all();
   const accMap = new Map();
   for (const r of rows) {

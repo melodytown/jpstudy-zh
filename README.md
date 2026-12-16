@@ -111,13 +111,24 @@ site/               静态站点（单 index.html + hash 路由，14 视图，�
 desktop/            桌面壳（本地 HTTP + WebView2）+ 打包脚本
 ```
 
-改了课程内容才需要重跑流水线（生成物一起提交）：
+修改页面后直接刷新即可。模块分工和页面退出时的清理约定见 [站点说明](site/SPEC.md)。运行站点无需安装 TypeScript，开发时可以用它检查 JavaScript 和 JSDoc 类型。
+
+```bash
+npm run test:modules    # 检查模块依赖、离线清单和学习规则
+npm run test:pipeline   # 用小型样本验证排课、出题、翻译覆盖与发布回滚
+npm ci                  # 安装类型检查工具
+npm run typecheck       # 只检查，不生成文件
+npm run serve           # 默认端口 8080
+npm run test:stability  # 另开终端运行，需要 Playwright 和 Chromium
+```
+
+改动课程内容后再运行[数据流水线](scripts/SPEC.md)，生成物一起提交。语法例句的简体中文译文维护在 [grammar-examples-zh.json](content/grammar-examples-zh.json)，以日语原句为键。
 
 ```bash
 npm run fetch        # 拉上游数据（已拉到就跳过）
 npm run s0           # 数据 + R1–R6 验收 + N5 音频
-npm run data:site    # 重新生成 site/data 与 site/media
-npm run test:site    # 确定性门禁：连跑两次比对产物哈希
+npm run test:site    # 在两个临时目录生成并比对数据
+npm run data:site    # 校验通过后更新 site/data 与 site/media
 ```
 
 ## 发布

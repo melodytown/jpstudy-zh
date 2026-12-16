@@ -36,18 +36,24 @@ references: [ingest, curriculum, curriculum-lint, text-libs]
 
 一个阶段可以被单独重跑（`npm run 04` 等），前提是上游 `data/` 还在。`npm run s0` = 数据 + 验收 + 音频；`npm run data:site` = 生成站点数据。
 
+## 本地验证
+
+`npm run test:pipeline` 使用临时样本，无需拉取上游仓库。已有原始素材时，可将环境变量 `JPSTUDY_RAW` 指向包含牌组、OpenJLPT、kanjium 和 Tatoeba 的目录。生成阶段只读该目录，中间结果仍写入当前工作树。默认读取当前项目的 `raw/`。`04b` 优先用 bunzip2 解压，找不到命令时使用 Python 3 的 bz2 模块。
+
+`lib/curriculum.mjs` 将首教单元分配、候选句筛选、例句分配与报告计算分开。`lib/curriculum-lint.mjs` 从实际课程独立核查六项规则。`npm run lint` 会先保存报告，如有规则未通过则返回非零退出码。
+
 ## 发布产物
 
-`08-site` 每次先清空 `site/data/` 再重建：
+`08-site` 调用 `lib/site-validate.mjs` 检查编号、引用和中文内容，`lib/site-drills.mjs` 负责出题，`lib/site-data.mjs` 复用每课的出题结果来生成页面、听力库和统计。`lib/site-publish.mjs` 在临时目录写完完整产物再替换现有目录。替换出错时按反序还原，若系统阻止还原则保留备份并报告路径。
 
 - `index.json` — 课程目录（`id`、级别、语法点、词数、句数、首词），首页与上下课导航用
 - `units/uNNN.json` — 单元页的全部内容：`grammar`（含中文讲解）、`words`、`sentences`（ruby 已切好）、`drills`（7 种题型）；`audio` 字段只会出现实际打包了的文件（见 `ingest`）
 - `words-lite.json` — 查词用精简词表（含 `u` 首教单元、`a` 已过滤音频）
-- `grammar.json` — 语法手册（去重后全部语法点，含中文讲解与首教单元）
+- `grammar.json` — 语法手册（去重后全部语法点，含中文讲解、例句译文与首教单元）
 - `listening.json` — 听力库练习（每单元 2 题选择 + 2 题听写）
 - `phrases.json` — 短语手册（手工内容 `content/phrases.json` 原样发布）
 - `kana.json` — 五十音表数据
-- `media/` — 从 `public/media/` 整体复制
+- `media/` — 按本批清单复制实际存在的音频。缺少 `public/media/` 时沿用站点已有音频。`--no-media` 跳过音频目录替换。
 
 站点字段名就是接口定义；改字段等于改 `site` 的契约，两边同一改动里一起改。
 
@@ -55,4 +61,4 @@ references: [ingest, curriculum, curriculum-lint, text-libs]
 
 不写真实时间戳：`06-lint` 的报告时间固定为 epoch（`new Date(0)`），所以同输入重跑得到逐字节相同的 `lint-report.md`。上游身份只由 `raw/SOURCES.json` 的 commit 记录，不靠"某天拉到的版本"。
 
-`08-site` 同理：练习选项的打乱以题面内容为哈希种子（`hashSeed`/`shuffleWith`），同输入重跑产出逐字节相同的 `site/data`；`npm run test:site`（`scripts/check-determinism.mjs`）连跑两次比对产物哈希作为门禁，失败即红灯，且自带备份/恢复、不在工作区留痕。
+`08-site` 以题面内容为哈希种子打乱选项（`hashSeed` 和 `shuffleWith`）。`npm run test:site` 在两个独立的临时目录生成数据，按相对路径排序后比较文件名和内容的哈希。两次产物不同则返回失败。校验期间预览站点保持可用。

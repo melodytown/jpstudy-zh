@@ -3,10 +3,10 @@
 //   2) 语音表已加载但无 ja 语音 → speak() 返回 false 并弹 TTS_HINT（不静默失败）
 //   3) 语音表异步（Safari/Chromium voiceschanged）→ 未就绪时 lang=ja-JP 兜底返回 true，就绪后自动切语音
 //   4) 语音表永远为空（无语音环境）→ 超时后 voicesGaveUp() 成立，speak() 返回 false 并弹提示
-// 无需浏览器：用最小 DOM / speechSynthesis 桩在 Node 里跑 lib.js 的状态机。
+// 无需浏览器：用最小 DOM / speechSynthesis 桩在 Node 里跑 services/tts.js 的状态机。
 // 跑法：npm run test:tts
 
-const BASE = new URL("../site/assets/lib.js", import.meta.url).href;
+const BASE = new URL("../site/assets/services/tts.js", import.meta.url).href;
 
 let toasts = [];
 let store = new Map();
@@ -73,6 +73,7 @@ function check(name, cond, detail = "") {
   stubEnv(ss);
   store.set("ttsVoice", "Ayumi");
   const m = await import(`${BASE}?case=1`);
+  m.initSpeech();
   const ret = m.speak("こんにちは");
   const u = ss.spoken.filter((x) => x.text === "こんにちは").pop();
   check("1. 有 ja 语音 → 返回 true", ret === true);
@@ -93,6 +94,7 @@ function check(name, cond, detail = "") {
   const ss = makeSS({ voices });
   stubEnv(ss);
   const m = await import(`${BASE}?case=2`);
+  m.initSpeech();
   const ret = m.speak("こんにちは");
   check("2. 无 ja 语音 → 返回 false", ret === false);
   check("2. 弹 TTS_HINT（不静默失败）", toastText().includes("系统里没有日语语音"), toastText());
@@ -104,6 +106,7 @@ function check(name, cond, detail = "") {
   const ss = makeSS({ voices, fireEmptyEvent: true });
   stubEnv(ss);
   const m = await import(`${BASE}?case=3`);
+  m.initSpeech();
   const ret1 = m.speak("おはよう");
   const u1 = ss.spoken.filter((x) => x.text === "おはよう").pop();
   check("3. 未就绪 → lang=ja-JP 兜底返回 true", ret1 === true && u1?.voice == null && u1?.lang === "ja-JP", JSON.stringify(u1));
@@ -123,6 +126,7 @@ function check(name, cond, detail = "") {
   const ss = makeSS({ voices, fireEmptyEvent: true });
   stubEnv(ss);
   const m = await import(`${BASE}?case=4`);
+  m.initSpeech();
   await sleep(6500); // 等轮询超时（~6s）
   check("4. 超时后 voicesGaveUp() 为真", m.voicesGaveUp() === true);
   const ret = m.speak("ねこ");

@@ -1,6 +1,6 @@
 // 关于（路由视图）：数据来源、许可、进度存在哪
-import { el } from "./lib.js";
 
+import { el } from "./core/dom.js";
 const ABOUT_HTML = `
 <h1 class="page">关于</h1>
 <p class="dim">给中文母语者的 JLPT N5–N1 自学课程。纯静态页面 + 本地数据，不需要联网、没有账号，学习进度只存在这台电脑上。</p>

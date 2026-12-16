@@ -1,9 +1,15 @@
 // 短语手册（路由视图）：分类短语 + 过滤 + 逐句朗读
 // 版式 1:1 对齐参考站 phrases 页（.phrase-cat / .phrase-row 体系）
-import { el, getJSON, speak, furiganaToRuby } from "./lib.js";
 
-export async function render(view) {
+import { el } from "./core/dom.js";
+import { getJSON } from "./core/resources.js";
+import { furiganaToRuby } from "./components/ruby.js";
+import { slowButton } from "./components/audio-button.js";
+import { speak } from "./services/tts.js";
+/** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
+export async function render(view, { signal } = {}) {
   const { phraseCats } = await getJSON("data/phrases.json");
+  if (signal?.aborted) return;
   const total = phraseCats.reduce((n, c) => n + c.items.length, 0);
 
   view.append(
@@ -32,7 +38,7 @@ export async function render(view) {
             it.note ? el("span", { class: "note" }, it.note) : null)),
         el("div", { class: "tools" },
           el("button", { class: "play", onclick: () => speak(it.ja) }, "🗣"),
-          el("button", { class: "play", onclick: () => speak(it.ja, { rate: 0.6 }) }, "🐢")),
+          slowButton(it.ja)),
       ));
     }
     host.append(el("div", { class: "phrase-cat-block" },
@@ -44,8 +50,10 @@ export async function render(view) {
   function applyFilter(q) {
     q = q.trim().toLowerCase();
     for (const block of host.querySelectorAll(".phrase-cat-block")) {
+      if (!(block instanceof HTMLElement)) continue;
       let shown = 0;
       for (const row of block.querySelectorAll(".phrase-row")) {
+        if (!(row instanceof HTMLElement)) continue;
         const hit = !q || row.dataset.search.includes(q);
         row.style.display = hit ? "" : "none";
         if (hit) shown++;

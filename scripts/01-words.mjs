@@ -1,5 +1,6 @@
 // 01-words.mjs —— 把牌组的 notes.csv 拆成 data/words.json
 // 字段顺序来自上游仓库 scripts/diff_notes.py 的 FIELD_NAMES（官方定义，不是猜的）
+import { rawDirectory } from "./lib/inputs.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -8,8 +9,8 @@ import { parseFurigana, stripSpace } from "./lib/furigana.mjs";
 import { parsePos } from "./lib/pos.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const SRC = path.join(ROOT, "raw/anki-jlpt-decks/deck-source/notes.csv");
-const MEDIA = path.join(ROOT, "raw/anki-jlpt-decks/deck-source/medias");
+const SRC = path.join(rawDirectory(), "anki-jlpt-decks/deck-source/notes.csv");
+const MEDIA = path.join(rawDirectory(), "anki-jlpt-decks/deck-source/medias");
 const OUT_DIR = path.join(ROOT, "data");
 
 const F = {

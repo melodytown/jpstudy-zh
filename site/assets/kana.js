@@ -1,7 +1,9 @@
 // 五十音表（路由视图）：行 × 段标准表格，平/片假名同格对照（方案 B）
 // 行 = 辅音（あ行〜わ行）、段 = 元音（あ段〜お段），格内 平(大)・片(小)・罗马字，点格朗读
-import { el, getJSON, speak, japaneseVoice, voicesReady, voicesGaveUp, onVoicesReady, TTS_HINT } from "./lib.js";
 
+import { el } from "./core/dom.js";
+import { getJSON } from "./core/resources.js";
+import { speak, japaneseVoice, voicesReady, voicesGaveUp, onVoicesReady, TTS_HINT } from "./services/tts.js";
 const GYO_ORDER = {
   清音: ["あ", "か", "さ", "た", "な", "は", "ま", "や", "ら", "わ", "ん"],
   濁音: ["が", "ざ", "だ", "ば"],
@@ -67,9 +69,11 @@ export function kanaGrid(kana, { highlightGyo = null } = {}) {
   return wrap;
 }
 
-export async function render(view) {
+/** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
+export async function render(view, { signal } = {}) {
   const kana = await getJSON("data/kana.json");
 
+  if (signal?.aborted) return;
   view.textContent = "";
   view.append(
     el("h1", { class: "page" }, "五十音"),
@@ -95,6 +99,7 @@ export async function render(view) {
     voiceCard.hidden = voiceCard.children.length === 0; // 有语音时不挂空卡片
   };
   refreshVoiceInfo();
-  onVoicesReady(refreshVoiceInfo); // 语音表在 Safari/iOS 上异步加载，就绪后补一次
+  const unsubscribe = onVoicesReady(refreshVoiceInfo); // 语音表在 Safari/iOS 上异步加载，就绪后补一次
   view.append(voiceInfo, voiceCard);
+  return unsubscribe;
 }

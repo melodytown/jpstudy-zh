@@ -1,12 +1,26 @@
 // 阅读库（路由视图）：按单元的分级读本 + 点词弹义（.gl → .gl-bubble）
 // 版式 1:1 对齐参考站 reading 页交互
-import { el, getJSON, playAudio, speak, audioBtn } from "./lib.js";
 
+import { el } from "./core/dom.js";
+import { getJSON } from "./core/resources.js";
+import { wordButton, slowButton, audioBtn } from "./components/audio-button.js";
+import { wordIndex } from "./domain/dictionary.js";
+import { speak } from "./services/tts.js";
 const LEVELS = ["全部", "N5", "N4", "N3", "N2", "N1"];
 let bubble = null;
 
-export async function render(view) {
+/** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
+export async function render(view, { signal } = {}) {
+  function close() { bubble?.remove(); bubble = null; }
+  document.addEventListener("click", close, { signal });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") close(); }, { signal });
+  signal?.addEventListener("abort", close, { once: true });
+  return showLibrary(view, signal);
+}
+
+async function showLibrary(view, signal) {
   const index = await getJSON("data/index.json");
+  if (signal?.aborted) return;
   view.textContent = ""; // 读本内“回阅读库”是视图内重渲染，必须先清干净
   let level = "全部";
 
@@ -36,7 +50,7 @@ export async function render(view) {
     const us = index.filter((u) => (level === "全部" || u.level === level) && u.sc > 0);
     listHost.append(el("div", { class: "rd-list" }, us.slice(0, 60).map((u) =>
       el("div", {
-        class: "rd-card", onclick: () => openRead(view, index, u.id),
+        class: "rd-card", onclick: () => openRead(view, index, signal, u.id),
       },
         el("div", { class: "rd-card-head" },
           el("span", { class: "badge" }, u.level),
@@ -54,29 +68,27 @@ export async function render(view) {
 }
 
 // —— 读本正文：句子 + 点词弹义 ——
-async function openRead(view, index, unitId) {
-  const [unit, wordsLite] = await Promise.all([
+async function openRead(view, index, signal, unitId) {
+  const [unit, dict] = await Promise.all([
     getJSON(`data/units/${unitId}.json`),
-    getJSON("data/words-lite.json"),
+    wordIndex(),
   ]);
-  const dict = new Map();
-  for (const w of wordsLite) if (w.w?.length >= 2 && !dict.has(w.w)) dict.set(w.w, w);
-
+  if (signal?.aborted) return;
   view.textContent = "";
   const pos = index.findIndex((u) => u.id === unitId);
   view.append(
     el("div", { class: "rd-back" },
-      el("button", { class: "ghost", onclick: () => render(view) }, "← 回阅读库")),
+      el("button", { class: "ghost", onclick: () => showLibrary(view, signal) }, "← 回阅读库")),
     el("div", { class: "kicker" }, `${unit.level} · ${unit.id}`),
     el("h1", { class: "page" }, (unit.grammar.map((g) => g.pattern).join(" / ") || `第 ${unit.index} 课`)),
     el("div", { class: "rd-read-meta" }, `${unit.sentences.length} 句 · 点带点线的词看释义`),
     el("div", { class: "rd-text" }),
     el("div", { class: "row", style: "margin-top:24px" },
-      pos > 0 ? el("button", { class: "ghost", onclick: () => openRead(view, index, index[pos - 1].id) }, "← 上一本") : null,
+      pos > 0 ? el("button", { class: "ghost", onclick: () => openRead(view, index, signal, index[pos - 1].id) }, "← 上一本") : null,
       el("div", { class: "spacer" }),
       el("a", { class: "btn primary", href: `#/unit/${unitId}` }, "去这一课学"),
       el("div", { class: "spacer" }),
-      pos < index.length - 1 ? el("button", { class: "ghost", onclick: () => openRead(view, index, index[pos + 1].id) }, "下一本 →") : null,
+      pos < index.length - 1 ? el("button", { class: "ghost", onclick: () => openRead(view, index, signal, index[pos + 1].id) }, "下一本 →") : null,
     ),
   );
 
@@ -86,7 +98,7 @@ async function openRead(view, index, unitId) {
     p.append(glossSpans(s.ja, dict));
     p.append(el("div", { class: "row", style: "margin-top:2px" },
       s.audio ? audioBtn(s.audio) : el("button", { class: "play", onclick: () => speak(s.ja) }, "🗣"),
-      el("button", { class: "play", onclick: () => speak(s.ja, { rate: 0.6 }) }, "🐢"),
+      slowButton(s.ja),
       el("span", { class: "dim small" }, s.zh)));
     text.append(p);
   }
@@ -96,25 +108,7 @@ async function openRead(view, index, unitId) {
 // 在句子里找出词典词（最长匹配优先），包成可点的 .gl
 function glossSpans(ja, dict) {
   const frag = document.createDocumentFragment();
-  const marks = []; // [start, len, entry]
-  for (const [surface, w] of dict) {
-    let from = 0;
-    for (;;) {
-      const at = ja.indexOf(surface, from);
-      if (at < 0) break;
-      marks.push([at, surface.length, w]);
-      from = at + 1;
-    }
-  }
-  marks.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
-  const used = new Array(ja.length).fill(false);
-  const picked = [];
-  for (const [at, len, w] of marks) {
-    if (used[at] || used[at + len - 1]) continue;
-    for (let i = at; i < at + len; i++) used[i] = true;
-    picked.push([at, len, w]);
-  }
-  picked.sort((a, b) => a[0] - b[0]);
+  const picked = dict.matches(ja);
   let cur = 0;
   for (const [at, len, w] of picked) {
     if (at > cur) frag.append(document.createTextNode(ja.slice(cur, at)));
@@ -137,19 +131,10 @@ function showBubble(w, x, y) {
     el("div", { class: "gl-bubble-mean" }, [w.r, w.p ? `音调 ${w.p}` : ""].filter(Boolean).join(" · ")),
     el("div", { class: "gl-bubble-mean" }, w.z),
     el("div", { class: "gl-bubble-actions" },
-      el("button", {
-        class: "play",
-        onclick: () => (w.a ? playAudio(w.a) : speak(w.w)),
-      }, w.a ? "▶" : "🗣"),
-      el("button", { class: "play", onclick: () => speak(w.r || w.w, { rate: 0.6 }) }, "🐢"),
+      wordButton(w),
+      slowButton(w.r || w.w),
       w.u ? el("a", { class: "pp-link", href: `#/unit/${w.u}` }, `去 ${w.u} 学这个词 →`) : null,
     ),
   );
   document.body.append(bubble);
-}
-
-// 点空白 / Esc 关闭气泡
-if (typeof document !== "undefined") {
-  document.addEventListener("click", () => bubble?.remove());
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") bubble?.remove(); });
 }

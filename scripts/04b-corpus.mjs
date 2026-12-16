@@ -1,15 +1,15 @@
 // 04b-corpus.mjs —— 从 Tatoeba 补例句（jpn 句 + cmn 译文），只保留"词全在词表内"的句子
 // 输出 data/corpus-extra.json；05-curriculum 会自动合并
+import { rawDirectory, readBzip2 } from "./lib/inputs.mjs";
 import fs from "node:fs";
 import path from "node:path";
-import { execSync } from "node:child_process";
 import { buildSegmenter } from "./lib/tokenize.mjs";
 import { parseFurigana, align } from "./lib/furigana.mjs";
 import { readingOfSurface } from "./lib/conjugate.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const DATA = path.join(ROOT, "data");
-const RAW = path.join(ROOT, "raw/tatoeba");
+const RAW = path.join(rawDirectory(), "tatoeba");
 
 const words = JSON.parse(fs.readFileSync(path.join(DATA, "words.json"), "utf8"));
 const segment = buildSegmenter(words);
@@ -18,7 +18,7 @@ for (const w of words) {
   for (const key of [w.w, w.r]) if (key && !bySurface.has(key)) bySurface.set(key, w);
 }
 
-const bz = (f) => execSync(`bunzip2 -c "${path.join(RAW, f)}"`, { maxBuffer: 512 * 1024 * 1024 }).toString("utf8");
+const bz = f => readBzip2(path.join(RAW, f));
 
 function loadSentences(file) {
   const map = new Map();

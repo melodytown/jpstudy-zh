@@ -1,28 +1,38 @@
 // 首页（路由视图）：start-card（自动定位下一课）+ 打卡印章卡 + hero-row（每日一词 / 课程地图）+ 探索胶囊
 // 版式 1:1 对齐参考站 home 页
-import { el, getJSON, toast, speak, playAudio } from "./lib.js";
-import { stats, completedUnits, unitProgress, exportProgress, importProgress, NEW_PER_SESSION, checkinState, checkinToday } from "./srs.js";
+
+import { el, toast } from "./core/dom.js";
+import { getJSON } from "./core/resources.js";
+import { wordButton, slowButton } from "./components/audio-button.js";
+import { cardSummary } from "./domain/review/cards.js";
+import { reviewCount } from "./domain/review/queue.js";
+import { courseSummary } from "./domain/progress.js";
+import { checkinToday, checkinState } from "./domain/checkin.js";
+import { backupButtons } from "./components/progress-backup.js";
+import { dayStr } from "./core/date.js";
 
 const LEVEL_NAME = { N5: "N5 · 入门", N4: "N4 · 基础", N3: "N3 · 中级", N2: "N2 · 中上", N1: "N1 · 高级" };
 
 // 每日一词：按日期确定性选取（一天一词，不刷新不变）
 function wordOfTheDay(words) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dayStr();
   let h = 2166136261 >>> 0;
   for (const c of today) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
   return words[(h >>> 0) % words.length];
 }
 
-export async function render(view) {
-  const [index, done, st, prog, wordsLite, ci] = await Promise.all([
-    getJSON("data/index.json"), completedUnits(), stats(), unitProgress(), getJSON("data/words-lite.json"), checkinState(),
+/** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
+export async function render(view, { signal, summary } = {}) {
+  const [index, { done, prog, ci }, { stats: st }] = await Promise.all([
+    getJSON("data/index.json"), courseSummary(), summary ?? cardSummary(),
   ]);
+  if (signal?.aborted) return;
   const next = index.find((u) => !done.has(u.id)) ?? index[0];
   view.textContent = "";
   view.classList.add("home-view"); // 首页铺满视口，三模块放大
 
   // —— start-card：继续学习 ——
-  const dueTotal = st.due + Math.min(st.fresh, NEW_PER_SESSION); // 与侧栏徽标同口径
+  const dueTotal = reviewCount(st); // 与侧栏徽标同口径
   const start = el("div", { class: "start-card card" },
     el("div", { class: "kicker" }, "つづきから · 继续学习"),
     el("h1", { class: "page" }, `${next.id} · ${(next.g.join(" / ") || "词汇课").slice(0, 30)}`),
@@ -40,19 +50,9 @@ export async function render(view) {
   view.append(stampCard(ci));
 
   // —— hero-row：每日一词 + 课程地图 ——
-  const w = wordOfTheDay(wordsLite);
   const wort = el("div", { class: "wort-card card" },
-    el("div", { class: "kicker" }, "每日一词 · 今日のことば"),
-    el("div", { class: "wbig jp" }, w.w),
-    el("div", { class: "wread" }, [w.r, w.p].filter(Boolean).join(" · ")),
-    el("div", { class: "wzh" }, w.z),
-    el("div", { class: "row", style: "margin-top:12px" },
-      w.a
-        ? el("button", { class: "play", onclick: () => playAudio(w.a) }, "▶")
-        : el("button", { class: "play", onclick: () => speak(w.w) }, "🗣"),
-      el("button", { class: "play", onclick: () => speak(w.r || w.w, { rate: 0.6 }) }, "🐢"),
-    ),
-  );
+    el("div", { class: "kicker" }, "每日一词 · 今日のことば"));
+  loadDailyWord(wort, signal);
 
   const map = el("div", { class: "map-card card" },
     el("div", { class: "kicker" }, "课程地图 · コースマップ"),
@@ -79,9 +79,36 @@ export async function render(view) {
     el("a", { class: "explore-chip", href: "#/review" }, "复习"),
     el("a", { class: "explore-chip", href: "#/kana" }, "五十音"),
     el("a", { class: "explore-chip", href: "#/about" }, "关于"),
-    el("button", { class: "explore-chip", onclick: () => backup() }, "导出进度"),
-    el("button", { class: "explore-chip", onclick: () => restore() }, "导入进度"),
+    backupButtons(signal, "explore-chip"),
   ));
+}
+
+// 词表较大，不阻塞继续学习和打卡。重试只更新这张卡。
+async function loadDailyWord(card, signal) {
+  const status = el("div", { class: "wzh" }, "正在加载…");
+  card.append(status);
+  let words;
+  try {
+    words = await getJSON("data/words-lite.json");
+  } catch {
+    if (signal?.aborted) return;
+    status.replaceChildren("每日一词暂时无法加载　", el("button", { class: "play", onclick: () => {
+      status.remove();
+      loadDailyWord(card, signal);
+    } }, "重试"));
+    return;
+  }
+  if (signal?.aborted) return;
+  const w = wordOfTheDay(words);
+  status.replaceWith(
+    el("div", { class: "wbig jp" }, w.w),
+    el("div", { class: "wread" }, [w.r, w.p].filter(Boolean).join(" · ")),
+    el("div", { class: "wzh" }, w.z),
+    el("div", { class: "row", style: "margin-top:12px" },
+      wordButton(w),
+      slowButton(w.r || w.w),
+    ),
+  );
 }
 
 /** 打卡栏目 · 印章卡：朱印连续天数 + 本周 7 格印章 + 盖章按钮 */
@@ -115,33 +142,10 @@ function stampCard(ci) {
   );
   if (!ci.today) btn.addEventListener("click", async () => {
     await checkinToday(false);
+    if (!card.isConnected) return;
     toast(`今日已打卡，连续 ${ci.streak + 1} 天`);
     card.replaceWith(stampCard(await checkinState()));
   });
   else btn.disabled = true;
   return card;
-}
-
-async function backup() {
-  const text = await exportProgress();
-  const blob = new Blob([text], { type: "application/json" });
-  const a = el("a", { href: URL.createObjectURL(blob), download: `jpstudy-${new Date().toISOString().slice(0, 10)}.json` });
-  a.click();
-  toast("已导出");
-}
-
-function restore() {
-  const input = el("input", { type: "file", accept: "application/json" });
-  input.addEventListener("change", async () => {
-    const f = input.files[0];
-    if (!f) return;
-    try {
-      const n = await importProgress(await f.text());
-      toast(`导入 ${n} 张卡片`);
-      setTimeout(() => location.reload(), 800);
-    } catch (e) {
-      alert(`导入失败：${e.message}`);
-    }
-  });
-  input.click();
 }

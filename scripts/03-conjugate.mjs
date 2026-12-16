@@ -1,4 +1,5 @@
 // 03-conjugate.mjs —— 活用器 golden test：拿 kanjium 的 conjugations 表（1389 词 × 66 形态）对拍
+import { rawDirectory } from "./lib/inputs.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -49,7 +50,7 @@ const FORMS = [
   "adverbial", "nominalization",
 ];
 
-const db = new DatabaseSync(path.join(ROOT, "raw/kanjium/data/kanjidb.sqlite"), { readOnly: true });
+const db = new DatabaseSync(path.join(rawDirectory(), "kanjium/data/kanjidb.sqlite"), { readOnly: true });
 const rows = db.prepare(`select okurigana, type, ${FORMS.join(",")} from conjugations`).all();
 db.close();
 

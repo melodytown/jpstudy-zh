@@ -4,7 +4,7 @@ const stores = new Map(); // name → Map(key → value)
 
 function fire(fn, value) {
   const req = {};
-  setTimeout(() => { Object.assign(req, value); fn(req); }, 0);
+  queueMicrotask(() => { Object.assign(req, value); fn(req); });
   return req;
 }
 
@@ -16,16 +16,16 @@ function installShim() {
         req.result = {
           objectStoreNames: { contains: (n) => stores.has(n) },
           createObjectStore(n) { stores.set(n, new Map()); },
-          transaction(name) {
+          transaction() {
             const tx = {};
-            const store = {
+            tx.objectStore = (name) => ({
               getAll: () => fire((r) => r.onsuccess?.(), { result: [...stores.get(name).values()] }),
               get: (key) => fire((r) => r.onsuccess?.(), { result: stores.get(name).get(key) }),
               put: (value) => fire((r) => r.onsuccess?.(), { result: stores.get(name).set(value.id ?? value.k, structuredClone(value)) }),
               clear: () => fire((r) => r.onsuccess?.(), { result: stores.get(name).clear() }),
-            };
-            tx.objectStore = () => store;
-            setTimeout(() => tx.oncomplete?.(), 5);
+            });
+            // 本桩仅用于打卡成功路径，回滚与并发由浏览器测试覆盖。
+            setTimeout(() => tx.oncomplete?.(), 0);
             return tx;
           },
         };
@@ -51,7 +51,6 @@ const ok = (cond, name) => {
 installShim();
 const srs = await import("../site/assets/srs.js");
 const { idbPut } = await import("../site/assets/lib.js");
-const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
 console.log("checkinToday 幂等");
 {
@@ -102,7 +101,6 @@ console.log("今日未打卡时 streak 数到昨天");
 console.log("完成一课自动盖章（ensureUnitCards）");
 {
   const r1 = await srs.ensureUnitCards("U999", [9001, 9002]);
-  await wait();
   ok(r1.existed === false && r1.added === 2, "首课：added=2");
   ok(r1.checkedIn === true, "首课触发自动打卡 checkedIn=true");
   const st = await srs.checkinState();

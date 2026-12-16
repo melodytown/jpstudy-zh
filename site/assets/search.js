@@ -1,16 +1,28 @@
 // 全局检索（路由视图）：词 / 语法 / 单元，150ms 防抖
 // 版式 1:1 对齐参考站 search 页（.search-row 体系）
-import { el, getJSON, playAudio, speak } from "./lib.js";
 
-let timer = null;
+import { el } from "./core/dom.js";
+import { getJSON } from "./core/resources.js";
+import { wordButton } from "./components/audio-button.js";
+import { searchIndex } from "./domain/search.js";
 
-export async function render(view) {
+let indexes;
+
+/** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
+export async function render(view, { signal } = {}) {
+  let timer;
   const [wordsLite, grammar, index] = await Promise.all([
     getJSON("data/words-lite.json"),
     getJSON("data/grammar.json"),
     getJSON("data/index.json"),
   ]);
 
+  if (signal?.aborted) return;
+  indexes ??= {
+    words: searchIndex(wordsLite, w => [w.w, w.r, w.z]),
+    grammar: searchIndex(grammar, g => [g.pattern, g.zh?.note, g.meaningEn]),
+    units: searchIndex(index, u => [u.g.join(" "), u.first]),
+  };
   view.append(
     el("div", { class: "kicker" }, "けんさく · 检索"),
     el("h1", { class: "page" }, "检索"),
@@ -26,23 +38,16 @@ export async function render(view) {
   );
   const results = view.querySelector("#results");
 
+  return () => clearTimeout(timer);
+
   function run(q) {
     q = q.trim().toLowerCase();
     results.textContent = "";
     if (!q) { results.append(el("div", { class: "dim" }, "输入关键词开始检索。")); return; }
 
-    // 词：表面 / 读音 / 中文义
-    const words = wordsLite.filter((w) =>
-      w.w.toLowerCase().includes(q) || w.r?.toLowerCase().includes(q) || w.z?.toLowerCase().includes(q),
-    ).slice(0, 30);
-    // 语法：形式 / 中文讲解
-    const gs = grammar.filter((g) =>
-      g.pattern.toLowerCase().includes(q) || g.zh?.note?.toLowerCase().includes(q) || g.meaningEn?.toLowerCase().includes(q),
-    ).slice(0, 15);
-    // 单元：语法串 / 首词
-    const us = index.filter((u) =>
-      u.g.join(" ").toLowerCase().includes(q) || u.first?.toLowerCase().includes(q),
-    ).slice(0, 15);
+    const words = indexes.words(q, 30);
+    const gs = indexes.grammar(q, 15);
+    const us = indexes.units(q, 15);
 
     if (!words.length && !gs.length && !us.length) {
       results.append(el("div", { class: "empty-note" }, `「${q}」没有匹配结果`));
@@ -59,9 +64,7 @@ export async function render(view) {
             el("div", { class: "sr-zh" }, w.z)),
           el("div", { class: "sr-side" },
             el("span", { class: "badge" }, w.l ?? ""),
-            w.a
-              ? el("button", { class: "play", onclick: () => playAudio(w.a) }, "▶")
-              : el("button", { class: "play", onclick: () => speak(w.w) }, "🗣"),
+            wordButton(w),
             w.u ? el("a", { href: `#/unit/${w.u}` }, w.u) : null),
         ));
       }
@@ -72,7 +75,7 @@ export async function render(view) {
         results.append(el("a", { class: "search-row", href: `#/grammar/${g.id}` },
           el("div", { class: "sr-main" },
             el("div", { class: "sr-de jp" }, g.pattern),
-            el("div", { class: "sr-zh" }, g.zh?.note ?? g.meaningEn ?? "")),
+            el("div", { class: "sr-zh" }, g.zh?.note ?? "")),
           el("div", { class: "sr-side" }, el("span", { class: "badge" }, g.level ?? ""), g.unitId),
         ));
       }

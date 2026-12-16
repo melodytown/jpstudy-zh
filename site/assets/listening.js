@@ -1,22 +1,27 @@
+import { preferences } from "./storage/preferences.js";
 // 听力库（路由视图）：TTS 发音的选择题与听写，词级 diff 对答案
 // 版式 1:1 对齐参考站 listening 页（.lh-* 体系）
-import { el, getJSON, speak, rubySpan, toast } from "./lib.js";
 
+import { el, toast } from "./core/dom.js";
+import { getJSON } from "./core/resources.js";
+import { rubySpan } from "./components/ruby.js";
+import { speak } from "./services/tts.js";
 const LEVELS = ["全部", "N5", "N4", "N3", "N2", "N1"];
 const TYPES = [["全部", "全部"], ["quiz", "选择题"], ["dictation", "听写"]];
 const PAGE = 30;
 
-function bestMap() { try { return JSON.parse(localStorage.getItem("lhBest")) ?? {}; } catch { return {}; } }
 function saveBest(id, pct) {
-  const m = bestMap();
+  const m = preferences.bestScores();
   m[id] = Math.max(m[id] ?? 0, pct);
-  localStorage.setItem("lhBest", JSON.stringify(m));
+  preferences.setBestScores(m);
 }
 
-export async function render(view) {
+/** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
+export async function render(view, { signal } = {}) {
   const items = await getJSON("data/listening.json");
+  if (signal?.aborted) return;
   let level = "全部", type = "全部", shown = PAGE;
-  const best = bestMap();
+  const best = preferences.bestScores();
 
   view.append(
     el("div", { class: "kicker" }, "ちょうかい · 听力"),

@@ -1,11 +1,12 @@
 // 07-media.mjs —— 把课程用到的音频复制到 public/media（按 stage 分批），生成 manifest
 // 用法：node scripts/07-media.mjs            # 默认 stage 1（N5）
 //       node scripts/07-media.mjs --stage=2  # 含 N4
+import { rawDirectory } from "./lib/inputs.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const SRC = path.join(ROOT, "raw/anki-jlpt-decks/deck-source/medias");
+const SRC = path.join(rawDirectory(), "anki-jlpt-decks/deck-source/medias");
 const OUT = path.join(ROOT, "public/media");
 
 const stageArg = process.argv.find((a) => a.startsWith("--stage="));

@@ -9,18 +9,41 @@
 //   Google Fonts                     stale-while-revalidate —— 离线自动回退系统字体（站点本来就有兜底）
 //
 // 注意：不缓存 site/data 之外的任何动态内容；学习进度在 IndexedDB，与 SW 无关。
-const SHELL = "jpstudy-shell-v6"; // v6：词表轨去慢速按钮（v5：0.6× 标注；v4：词表朗读列双轨；v3：窄屏收尾；v2：堆叠）
+const SHELL = "jpstudy-shell-v11";
 const DATA = "jpstudy-data-v1";
 const MEDIA = "jpstudy-media-v1";
 const FONTS = "jpstudy-fonts-v1";
 const CURRENT = [SHELL, DATA, MEDIA, FONTS];
 
 const SHELL_FILES = [
+  "./", // manifest 的 start_url，与 index.html 是两个不同的缓存键
   "index.html",
   "about.html",
   "manifest.json",
   "assets/app.css",
   "assets/app.js",
+  "assets/chinese.js",
+  "assets/components/audio-button.js",
+  "assets/components/progress-backup.js",
+  "assets/components/ruby.js",
+  "assets/core/date.js",
+  "assets/core/dom.js",
+  "assets/core/resources.js",
+  "assets/core/router.js",
+  "assets/core/runtime.js",
+  "assets/domain/checkin.js",
+  "assets/domain/dictionary.js",
+  "assets/domain/exercise.js",
+  "assets/domain/search.js",
+  "assets/domain/progress.js",
+  "assets/domain/review/cards.js",
+  "assets/domain/review/queue.js",
+  "assets/domain/review/scheduler.js",
+  "assets/services/audio.js",
+  "assets/services/tts.js",
+  "assets/storage/backup.js",
+  "assets/storage/database.js",
+  "assets/storage/preferences.js",
   "assets/lib.js",
   "assets/srs.js",
   "assets/pronounce.js",
@@ -43,6 +66,8 @@ const SHELL_FILES = [
   "assets/icon-192.png",
   "assets/icon-512.png",
   "vendor/ts-fsrs.js",
+];
+const DATA_FILES = [
   "data/index.json",
   "data/words-lite.json",
   "data/grammar.json",
@@ -51,13 +76,14 @@ const SHELL_FILES = [
   "data/listening.json",
 ];
 
-// 预缓存壳：单个文件失败不阻断安装（宁可少缓存，不要装不上）
+// 安装和断网回退使用同一个缓存。单个资源失败仍保留其他成功的资源。
+async function precache(name, files) {
+  const cache = await caches.open(name);
+  await Promise.allSettled(files.map((f) => cache.add(new Request(f, { cache: "reload" }))));
+}
+
 self.addEventListener("install", (e) => {
-  e.waitUntil(
-    caches.open(SHELL).then((c) =>
-      Promise.allSettled(SHELL_FILES.map((f) => c.add(new Request(f, { cache: "reload" }))))
-    )
-  );
+  e.waitUntil(Promise.all([precache(SHELL, SHELL_FILES), precache(DATA, DATA_FILES)]));
 });
 
 self.addEventListener("activate", (e) => {

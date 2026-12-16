@@ -1,12 +1,31 @@
 // 练习引擎：串行出题 + 分段进度条 + 结果页（≥70% 达标，≥90% 优秀）
 // 题型：conjugate（活用填空）/ particle（助词四选一）/ zh2ja（中译日自评）
 //      / order（排序）/ match（配对）/ listen（听音选义）/ speak（跟读）
-import { el, rubySpan, speak, toast } from "./lib.js";
-import { PASS_SCORE } from "./srs.js";
+import { el, toast } from "./core/dom.js";
+import { rubySpan } from "./components/ruby.js";
+import { speak } from "./services/tts.js";
+import { PASS_SCORE, orderDrills, exerciseScore } from "./domain/exercise.js";
+import { posLabel } from "./chinese.js";
 
-export function runExercises(container, drills, { onFinish } = {}) {
+/**
+ * @param {HTMLElement} container
+ * @param {Array<{type:string, typeLabel?:string}>} source
+ * @param {{onFinish?: (score:number) => void, signal?: AbortSignal}} [options]
+ */
+export function runExercises(container, source, { onFinish, signal } = {}) {
+  if (signal?.aborted) return;
+  // 保留两组内部的原始顺序，不修改缓存的课程数据。
+  const drills = orderDrills(source);
   let i = 0;
   const results = [];
+  const drafts = [];
+  let cleanup, transition;
+  const cancel = () => {
+    clearTimeout(transition);
+    cleanup?.();
+    cleanup = undefined;
+  };
+  signal?.addEventListener("abort", cancel, { once: true });
 
   container.textContent = "";
   const bar = el("div", { class: "ex-progress" });
@@ -29,27 +48,50 @@ export function runExercises(container, drills, { onFinish } = {}) {
     const d = drills[i];
     if (!d) { finish(); return; } // 空题组防御
     stage.textContent = "";
-    const card = el("div", { class: "card" });
+    const card = el("div", { class: "card ex-card" });
+    const previous = el("button", { class: "ghost ex-prev", disabled: i === 0 ? "" : undefined }, "← 上一题");
     card.append(el("div", { class: "row" },
       el("span", { class: "badge" }, `${i + 1} / ${drills.length}`),
-      el("span", { class: "badge" }, d.typeLabel ?? TYPE_LABEL[d.type] ?? d.type)));
+      el("span", { class: "badge" }, d.typeLabel ?? TYPE_LABEL[d.type] ?? d.type),
+      previous));
     stage.append(card);
 
+    // 反馈动画结束前旧按钮仍在页面上，同一道题只允许推进一次。
+    let advanced = false;
+    const leave = () => {
+      advanced = true;
+      previous.disabled = true;
+      drafts[i] = card.querySelector("input, textarea")?.value;
+      cancel();
+    };
+    previous.addEventListener("click", () => {
+      if (advanced || !i) return;
+      leave();
+      results.pop();
+      i--;
+      drawBar();
+      show();
+    });
     const done = (ok) => {
+      if (advanced) return;
+      leave();
       results.push(ok);
       i++;
       drawBar();
-      setTimeout(() => (i >= drills.length ? finish() : show()), ok ? 420 : 900);
+      // 提交最后一题时立即结算，切页只取消尚未展示的下一题。
+      if (i >= drills.length) finish();
+      else transition = setTimeout(show, ok ? 420 : 900);
     };
 
-    RENDERERS[d.type](card, d, done, () => { i = results.length; finish(); });
+    cleanup = RENDERERS[d.type](card, d, done);
+    if (drafts[i] != null) card.querySelector("input, textarea").value = drafts[i];
+    if (bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: "start" });
   }
 
   function finish() {
-    const total = results.length || 1;
-    const correct = results.filter(Boolean).length;
-    const pct = Math.round((correct / total) * 100);
-    const verdict = pct >= 90 ? "优秀！Ausgezeichnet" : pct >= PASS_SCORE ? "通过，Gut gemacht" : "未达标，再来一组";
+    signal?.removeEventListener("abort", cancel);
+    const { total, correct, pct } = exerciseScore(results);
+    const verdict = pct >= 90 ? "优秀！" : pct >= PASS_SCORE ? "通过！" : "未达标，再来一组";
     stage.textContent = "";
     const card = el("div", { class: "card ex-result" });
     card.append(
@@ -57,7 +99,7 @@ export function runExercises(container, drills, { onFinish } = {}) {
       el("div", {}, verdict),
       el("div", { class: "dim small" }, `答对 ${correct} / ${total} 题 · 达标线 ${PASS_SCORE}%`),
       el("div", { class: "row", style: "margin-top:14px;justify-content:center" },
-        el("button", { onclick: () => runExercises(container, drills, { onFinish }) }, "再来一组"),
+        el("button", { onclick: () => runExercises(container, drills, { onFinish, signal }) }, "再来一组"),
       ),
     );
     stage.append(card);
@@ -76,13 +118,18 @@ function promptBox(card, ...kids) {
   card.append(box);
   return box;
 }
-function finishRow(card, d, done, { ok, label, why } = {}) {
+/** @param {{ok:boolean, label?: string, why?: string}} feedback */
+function finishRow(card, d, done, feedback) {
+  const { ok, label, why } = feedback;
   // 判定后的反馈条 + 下一题
   const fb = el("div", { class: `ex-feedback ${ok ? "ok" : "no"}` },
     ok ? "✓ 正确" : `✗ ${label ?? `正确答案：${d.answer}`}`);
   if (why) fb.append(el("div", { class: "small" }, why));
   const next = el("button", { class: "primary", style: "margin-top:10px" }, "下一题 →");
-  next.addEventListener("click", () => done(ok));
+  next.addEventListener("click", () => {
+    next.disabled = true;
+    done(ok);
+  });
   card.append(fb, el("div", { class: "row", style: "margin-top:10px" }, next));
 }
 
@@ -90,8 +137,9 @@ const RENDERERS = {
   // 活用填空：输入答案（汉字或假名都算对）
   conjugate(card, d, done) {
     promptBox(card,
-      el("div", { class: "jp big-jp" }, d.prompt, el("span", { class: "dim small" }, `（${d.reading}）`), " → ", el("strong", {}, d.ask)),
-      el("div", { class: "dim small" }, `词性：${d.pos}`),
+      el("div", { class: "jp big-jp" }, d.prompt, el("span", { class: "dim small" }, `（${d.reading}）`), " → ",
+        el("strong", { class: "ex-form" }, d.ask.replace("仮定形", "假定形").replace("受身形", "被动形"))),
+      el("div", { class: "dim small" }, `词性：${posLabel(d.pos)}`),
     );
     const input = el("input", { class: "answer", placeholder: "写答案（汉字或假名都行）", style: "margin-top:10px" });
     const check = el("button", { class: "primary", style: "margin-top:10px" }, "检查");
@@ -179,53 +227,70 @@ const RENDERERS = {
     });
   },
 
-  // 配对：词 ↔ 义（错 ≤1 算对）
+  // 左边固定编号，右边显示所选的编号。重新选择时解除原来的配对。
   match(card, d, done) {
+    const left = d.pairs.map(([word]) => word);
+    const right = shuffle(d.pairs.map(([, meaning]) => meaning));
+    const picks = new Map(); // 左下标 → 右下标
+    let selected = null;
+    const status = el("span", { class: "match-status", role: "status" });
     promptBox(card, el("div", { class: "dim small" },
-      d.hint ?? "把左边的词和右边的意思连起来（点左再点右），错 1 个也算对"));
-    const left = d.pairs.map(([w]) => w);
-    const right = shuffle([...d.pairs.map(([, z]) => z)]);
-    const picks = new Map(); // leftIndex → rightText
+      d.hint ?? "先点左边的词，再点右边的释义。错 1 个也算对。"));
     const grid = el("div", { class: "match-grid" });
-    const colL = el("div", {});
-    const colR = el("div", {});
-    let sel = null;
-    left.forEach((w, k) => {
-      const b = el("button", { class: "ex-opt" }, w);
-      b.addEventListener("click", () => {
-        if (grid.dataset.answered) return;
-        sel = k;
-        [...colL.children].forEach((x) => x.classList.remove("sel"));
-        b.classList.add("sel");
+    const check = el("button", { class: "primary" }, "检查");
+    const option = (text, click) => el("button", { class: "ex-opt", onclick: click },
+      el("span", { class: "pair-id" }), el("span", {}, text));
+    const words = left.map((word, i) => option(word, () => {
+      selected = selected === i ? null : i;
+      draw();
+    }));
+    const meanings = right.map((text, j) => option(text, () => {
+      const owner = [...picks].find(([, index]) => index === j)?.[0];
+      if (owner != null) picks.delete(owner);
+      if (selected != null) picks.set(selected, j);
+      else if (owner == null) { toast("请先选择左边的词"); return; }
+      selected = null;
+      draw();
+    }));
+    words.forEach((button, i) => grid.append(button, meanings[i]));
+    function draw() {
+      words.forEach((button, i) => {
+        button.firstChild.textContent = i + 1;
+        button.classList.toggle("sel", i === selected);
+        button.setAttribute("aria-pressed", i === selected);
+        button.classList.toggle("paired", picks.has(i));
       });
-      colL.append(b);
-    });
-    right.forEach((z) => {
-      const b = el("button", { class: "ex-opt" }, z);
-      b.addEventListener("click", () => {
-        if (grid.dataset.answered || sel == null) return;
-        picks.set(sel, z);
-        [...colL.children].forEach((x) => x.classList.remove("sel"));
-        sel = null;
-        colR.querySelectorAll("button").forEach((x) => x.classList.toggle("taken", x.textContent === z && !x.classList.contains("right")));
+      meanings.forEach(button => {
+        button.firstChild.textContent = "";
+        button.classList.remove("paired");
       });
-      colR.append(b);
-    });
-    grid.append(colL, colR);
-    const check = el("button", { class: "primary", style: "margin-top:10px" }, "检查");
-    card.append(grid, el("div", { class: "row", style: "margin-top:10px" }, check));
+      for (const [i, j] of picks) {
+        meanings[j].firstChild.textContent = i + 1;
+        meanings[j].classList.add("paired");
+      }
+      status.textContent = selected == null
+        ? `已配对 ${picks.size} / ${left.length}`
+        : `已选 ${selected + 1} 号「${left[selected]}」`;
+      check.disabled = picks.size !== left.length;
+    }
+    draw();
+    card.append(grid, el("div", { class: "row match-actions" }, status, check),
+      el("div", { class: "dim small" }, "编号相同表示已配对，点右边已配对的项可取消。"));
     check.addEventListener("click", () => {
-      if (!picks.size) { toast("先连几组"); return; }
-      grid.dataset.answered = "1";
-      let wrong = 0;
-      d.pairs.forEach(([w, z], k) => {
-        const ok = picks.get(k) === z;
-        if (!ok) wrong++;
-        colL.children[k].classList.add(ok ? "right" : "wrong");
-      });
       check.disabled = true;
-      const ok = wrong <= 1;
-      finishRow(card, d, done, { ok, label: ok ? `错了 ${wrong} 个（≤1 算对）` : `错了 ${wrong} 个，正确配对：${d.pairs.map((p) => p.join(" = ")).join("；")}` });
+      const errors = [];
+      for (const [i, j] of picks) {
+        const ok = right[j] === d.pairs[i][1];
+        if (!ok) errors.push(`${left[i]} → ${d.pairs[i][1]}`);
+        for (const button of [words[i], meanings[j]]) {
+          button.disabled = true;
+          button.classList.remove("sel");
+          button.classList.add(ok ? "right" : "wrong");
+        }
+      }
+      status.textContent = `配对正确 ${left.length - errors.length} / ${left.length}`;
+      finishRow(card, d, done, { ok: errors.length <= 1, label: `错了 ${errors.length} 个`,
+        why: errors.length ? "正确配对：" + errors.join("；") : null });
     });
   },
 
@@ -235,7 +300,7 @@ const RENDERERS = {
     play.addEventListener("click", () => speak(d.text));
     promptBox(card, play, el("div", { class: "dim small" },
       d.hint ?? "听一遍，选出你听到的句子的意思（可重复播放）"));
-    setTimeout(() => speak(d.text), 350); // 进入即自动播
+    const timer = setTimeout(() => { if (card.isConnected) speak(d.text); }, 350);
     const opts = el("div", { class: "opts" });
     for (const o of d.options) {
       const b = el("button", { class: "ex-opt" }, o);
@@ -250,6 +315,7 @@ const RENDERERS = {
       opts.append(b);
     }
     card.append(opts);
+    return () => clearTimeout(timer);
   },
 
   // 跟读：浏览器语音识别（不支持时退化为自评）
@@ -281,14 +347,16 @@ const RENDERERS = {
     const mic = el("button", { class: "primary" }, "🎤 跟读");
     const out = el("div", { class: "dim small", style: "margin-top:8px" }, "点麦克风，读出上面的句子（最多 3 次）");
     card.append(el("div", { class: "row", style: "margin-top:10px" }, mic), out);
-    let attempts = 0;
+    let attempts = 0, active;
     mic.addEventListener("click", () => {
-      if (attempts >= 3) return;
+      if (attempts >= 3 || active) return;
       attempts++;
       const rec = new SR();
+      active = rec;
       rec.lang = "ja-JP";
       rec.maxAlternatives = 3;
       out.textContent = `正在听…（第 ${attempts} 次）`;
+      rec.onend = () => { if (active === rec) active = null; };
       rec.onresult = (e) => {
         const heard = [...e.results[0]].map((a) => a.transcript);
         const score = Math.max(...heard.map((h) => similarity(h, d.text)));
@@ -305,6 +373,7 @@ const RENDERERS = {
         }
       };
       rec.onerror = () => {
+        mic.disabled = true;
         out.textContent = "识别失败（可能没麦克风权限），改为自评。";
         const self = el("div", { class: "row", style: "margin-top:10px" },
           el("button", { class: "primary" }, "✓ 读对了"),
@@ -315,6 +384,11 @@ const RENDERERS = {
       };
       rec.start();
     });
+    return () => {
+      if (!active) return;
+      active.onresult = active.onerror = active.onend = null;
+      active.abort();
+    };
   },
 };
 

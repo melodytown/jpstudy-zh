@@ -1,15 +1,19 @@
+import { preferences } from "./storage/preferences.js";
 // 课程页（路由视图）：phase 折叠块（按 N 级）+ 单元卡网格（大数字 + 几何图形 + 进度条）
 // 版式 1:1 对齐参考站 units 页
-import { el, getJSON } from "./lib.js";
-import { completedUnits, unitProgress } from "./srs.js";
 
+import { el } from "./core/dom.js";
+import { getJSON } from "./core/resources.js";
+import { courseSummary } from "./domain/progress.js";
 const LEVEL_NAME = { N5: "N5 · 入门", N4: "N4 · 基础", N3: "N3 · 中级", N2: "N2 · 中上", N1: "N1 · 高级" };
 const SHAPES = ["circle", "square", "tri", "diamond"];
 
-export async function render(view) {
-  const [index, done, prog] = await Promise.all([
-    getJSON("data/index.json"), completedUnits(), unitProgress(),
+/** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
+export async function render(view, { signal } = {}) {
+  const [index, { done, prog }] = await Promise.all([
+    getJSON("data/index.json"), courseSummary(),
   ]);
+  if (signal?.aborted) return;
   const next = index.find((u) => !done.has(u.id)) ?? index[0];
 
   view.textContent = "";
@@ -27,16 +31,19 @@ export async function render(view) {
     const passed = us.filter((u) => prog.get(u.id)?.passed).length;
 
     // 折叠状态：默认展开「下一课」所在的级别，其余收起（localStorage 记住手动选择）
-    const key = `phaseOpen:${level}`;
-    const saved = localStorage.getItem(key);
-    const open = saved != null ? saved === "1" : us.some((u) => u.id === next.id);
+    const open = preferences.levelOpen(level) ?? us.some((u) => u.id === next.id);
 
     const block = el("div", { class: `phase-block${open ? " open" : ""}` });
-    const grid = el("div", { class: "unit-grid" }, us.map((u) => unitCard(u, prog.get(u.id))));
+    const grid = el("div", { class: "unit-grid" });
+    function fillGrid() {
+      if (!grid.childElementCount) grid.append(...us.map(u => unitCard(u, prog.get(u.id))));
+    }
+    if (open) fillGrid();
     const head = el("div", { class: "phase-head", onclick: () => {
       const nowOpen = !block.classList.contains("open");
+      if (nowOpen) fillGrid();
       block.classList.toggle("open", nowOpen);
-      localStorage.setItem(key, nowOpen ? "1" : "0");
+      preferences.setLevelOpen(level, nowOpen);
     } },
       el("div", { class: "ph-title" },
         el("span", { class: "ph-name" }, LEVEL_NAME[level]),

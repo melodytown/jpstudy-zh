@@ -1,23 +1,14 @@
 // 发音弹窗：长按 / 右键日文取词 → 弹出读音·音调·释义·播放
 // 参考站 pronounce-popup 的交互模式（长按 500ms / contextmenu、按点取词），日语版查表代替音节切分
-import { el, getJSON, playAudio, speak } from "./lib.js";
 
 // 只在这些区域取词（正文类），按钮/输入框等 UI 不劫持
+import { el } from "./core/dom.js";
+import { wordIndex } from "./domain/dictionary.js";
+import { wordButton, slowButton } from "./components/audio-button.js";
 const SCOPE = "#main";
 const JP_CHAR = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々]/u;
 
-let dict = null;      // surface → entry
 let bubble = null;
-
-async function ensureDict() {
-  if (dict) return dict;
-  const words = await getJSON("data/words-lite.json");
-  dict = new Map();
-  for (const w of words) {
-    if (w.w?.length >= 1 && !dict.has(w.w)) dict.set(w.w, w);
-  }
-  return dict;
-}
 
 // 从点击点取词：caretRangeFromPoint → 文本节点 + 偏移 → 扩展成日文词串 → 词典最长匹配且覆盖点击位置
 async function wordAt(x, y) {
@@ -36,22 +27,8 @@ async function wordAt(x, y) {
   while (e < text.length - 1 && JP_CHAR.test(text[e + 1])) e++;
   const run = text.slice(s, e + 1);
 
-  const d = await ensureDict();
-  let best = null;
-  for (const [surface, w] of d) {
-    if (surface.length < 1) continue;
-    let from = 0;
-    for (;;) {
-      const hit = run.indexOf(surface, from);
-      if (hit < 0) break;
-      // 命中区间要覆盖点击位置
-      if (hit <= at - s && at - s < hit + surface.length) {
-        if (!best || surface.length > best.surface.length) best = { surface, w };
-      }
-      from = hit + 1;
-    }
-  }
-  return best ? { ...best.w, matched: best.surface } : { w: run, r: "", z: "", matched: run, bare: true };
+  const word = (await wordIndex()).at(run, at - s);
+  return word ? { ...word, matched: word.w } : { w: run, r: "", z: "", matched: run, bare: true };
 }
 
 function showPop(entry, x, y) {
@@ -70,11 +47,8 @@ function showPop(entry, x, y) {
       ? el("div", { class: "pp-mean dim" }, "词表里没有这个词，可以听发音")
       : null,
     el("div", { class: "row", style: "margin-top:10px" },
-      el("button", {
-        class: "play",
-        onclick: () => (entry.a ? playAudio(entry.a) : speak(entry.w)),
-      }, entry.a ? "▶" : "🗣"),
-      el("button", { class: "play", onclick: () => speak(entry.r || entry.w, { rate: 0.6 }) }, "🐢"),
+      wordButton(entry),
+      slowButton(entry.r || entry.w),
       entry.u ? el("a", { class: "pp-link", href: `#/unit/${entry.u}` }, `去 ${entry.u} 学 →`) : null,
     ),
   );
@@ -86,39 +60,39 @@ function close() {
   bubble = null;
 }
 
-export function initPronounce() {
+export function initPronounce(signal) {
   // 桌面：右键取词
   document.addEventListener("contextmenu", async (e) => {
-    if (!e.target.closest?.(SCOPE)) return;
+    if (!(e.target instanceof Element) || !e.target.closest(SCOPE)) return;
     if (e.target.closest?.("button, a, input, textarea, select")) return;
     e.preventDefault();
     const entry = await wordAt(e.clientX, e.clientY);
+    if (signal.aborted) return;
     if (entry) showPop(entry, e.clientX, e.clientY);
     else close();
-  });
+  }, { signal });
 
   // 移动：长按 500ms 取词
   let timer = null;
   let startPt = null;
+  signal.addEventListener("abort", () => { clearTimeout(timer); close(); }, { once: true });
   document.addEventListener("touchstart", (e) => {
-    if (!e.target.closest?.(SCOPE)) return;
+    if (!(e.target instanceof Element) || !e.target.closest(SCOPE)) return;
     if (e.target.closest?.("button, a, input, textarea, select")) return;
     const t = e.touches[0];
     startPt = { x: t.clientX, y: t.clientY };
     timer = setTimeout(async () => {
       const entry = await wordAt(startPt.x, startPt.y);
-      if (entry) showPop(entry, startPt.x, startPt.y);
+      if (!signal.aborted && entry) showPop(entry, startPt.x, startPt.y);
     }, 500);
-  }, { passive: true });
-  document.addEventListener("touchend", () => clearTimeout(timer), { passive: true });
-  document.addEventListener("touchmove", () => clearTimeout(timer), { passive: true });
+  }, { passive: true, signal });
+  document.addEventListener("touchend", () => clearTimeout(timer), { passive: true, signal });
+  document.addEventListener("touchmove", () => clearTimeout(timer), { passive: true, signal });
 
   // 关闭：点空白 / Esc / 滚动
   document.addEventListener("click", (e) => {
-    if (bubble && !e.target.closest?.(".pron-pop")) close();
-  });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
-  window.addEventListener("scroll", close, { passive: true });
+    if (bubble && e.target instanceof Element && !e.target.closest(".pron-pop")) close();
+  }, { signal });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); }, { signal });
+  window.addEventListener("scroll", close, { passive: true, signal });
 }
-
-if (typeof document !== "undefined") initPronounce();

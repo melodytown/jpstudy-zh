@@ -1,9 +1,12 @@
 // 收藏夹（路由视图）：收藏的语法条目
-import { el, getJSON } from "./lib.js";
+import { el } from "./core/dom.js";
+import { getJSON } from "./core/resources.js";
 import { favList, favToggle } from "./fav.js";
 
-export async function render(view) {
+/** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
+export async function render(view, { signal } = {}) {
   const list = await getJSON("data/grammar.json");
+  if (signal?.aborted) return;
   const favs = new Set(favList());
   const mine = list.filter((g) => favs.has(g.id));
 
@@ -25,7 +28,7 @@ export async function render(view) {
     view.append(el("div", { class: "card", style: "display:flex;gap:14px;align-items:flex-start" },
       el("div", { style: "flex:1" },
         el("div", { class: "jp", style: "font-size:1.25rem;font-weight:600" }, g.pattern),
-        el("div", { class: "dim small", style: "margin-top:4px" }, g.zh?.note ?? g.meaningEn ?? ""),
+        el("div", { class: "dim small", style: "margin-top:4px" }, g.zh?.note ?? ""),
         el("div", { class: "row", style: "margin-top:10px" },
           el("a", { class: "btn ghost small", href: `#/grammar/${g.id}` }, "看讲解"),
           el("a", { class: "btn ghost small", href: `#/unit/${g.unitId}` }, `去 ${g.unitId}`)),

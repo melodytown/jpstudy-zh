@@ -1,16 +1,25 @@
+import { preferences } from "./storage/preferences.js";
 // 设置（路由视图）：朗读语速/音色、进度备份、数据概况
-import { el, speak, japaneseVoice, jaVoices, voicesReady, voicesGaveUp, onVoicesReady, TTS_HINT, toast } from "./lib.js";
-import { stats, completedUnits, exportProgress, importProgress, clearProgress } from "./srs.js";
 
-export async function render(view) {
-  const [st, done] = await Promise.all([stats(), completedUnits()]);
+import { el, toast } from "./core/dom.js";
+import { speak, japaneseVoice, jaVoices, voicesReady, voicesGaveUp, onVoicesReady, TTS_HINT } from "./services/tts.js";
+import { cardSummary } from "./domain/review/cards.js";
+import { completedUnits } from "./domain/progress.js";
+import { clearProgress } from "./storage/backup.js";
+import { backupButtons, reloadAfterSave } from "./components/progress-backup.js";
 
+/** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
+export async function render(view, { signal, summary } = {}) {
+  const [{ stats: st }, done] = await Promise.all([summary ?? cardSummary(), completedUnits()]);
+
+  if (signal?.aborted) return;
   view.append(
     el("div", { class: "kicker" }, "せってい · 设置"),
     el("h1", { class: "page" }, "设置"),
   );
 
   // —— 配色（6 套暖色主题，日/夜随系统） ——
+  /** @type {Array<[string, string, string[]]>} */
   const THEMES = [
     ["warm-paper", "暖纸", ["#FAF4EA", "#B75A33", "#2E2318"]],
     ["rice-tea", "米茶", ["#F5F0E3", "#8C6D3F", "#2F2920"]],
@@ -19,14 +28,14 @@ export async function render(view) {
     ["matcha", "抹茶", ["#F4F2E5", "#6B7F4B", "#26291C"]],
     ["ajisai", "紫阳", ["#F5F0F3", "#7A5C8E", "#28212B"]],
   ];
-  const currentTheme = localStorage.getItem("theme") ?? "warm-paper";
+  const currentTheme = preferences.theme();
   const themeRow = el("div", { class: "theme-row" });
   for (const [key, name, dots] of THEMES) {
     const chip = el("button", {
       class: `theme-chip${key === currentTheme ? " active" : ""}`,
       onclick: () => {
         document.documentElement.dataset.theme = key;
-        localStorage.setItem("theme", key);
+        preferences.setTheme(key);
         for (const c of themeRow.children) c.classList.remove("active");
         chip.classList.add("active");
       },
@@ -42,10 +51,10 @@ export async function render(view) {
   ));
 
   // —— 朗读 ——
-  const rate = Number(localStorage.getItem("ttsRate")) || 0.9;
+  const rate = preferences.speechRate();
   const rateLabel = el("span", { class: "dim small" }, `${rate.toFixed(2)}x`);
   const voiceSel = el("select", {
-    onchange: (e) => { localStorage.setItem("ttsVoice", e.target.value); toast("音色已保存"); },
+    onchange: (e) => { preferences.setSpeechVoice(e.target.value); toast("音色已保存"); },
   });
   const voiceLine = el("div", { class: "d" }, "");
   const refreshVoices = () => {
@@ -57,7 +66,7 @@ export async function render(view) {
     }
   };
   refreshVoices();
-  onVoicesReady(refreshVoices); // 语音表在 Safari/iOS 上异步加载，就绪后补一次
+  const unsubscribe = onVoicesReady(refreshVoices); // 语音表在 Safari/iOS 上异步加载，就绪后补一次
   view.append(el("div", { class: "card set-group" },
     el("h3", {}, "朗读"),
     voiceLine,
@@ -66,7 +75,7 @@ export async function render(view) {
         type: "range", min: "0.5", max: "1.3", step: "0.05", value: String(rate),
         oninput: (e) => {
           const v = Number(e.target.value);
-          localStorage.setItem("ttsRate", String(v));
+          preferences.setSpeechRate(v);
           rateLabel.textContent = `${v.toFixed(2)}x`;
         },
       }), rateLabel),
@@ -81,8 +90,7 @@ export async function render(view) {
     el("div", { class: "d" },
       `卡片 ${st.total} 张（待复习 ${st.due} / 未学 ${st.fresh}）· 已完成 ${done.size} 课 · 今天复习 ${st.reviewedToday} 张`),
     el("div", { class: "row" },
-      el("button", { onclick: backup }, "导出进度"),
-      el("button", { onclick: restore }, "导入进度"),
+      backupButtons(signal),
     ),
     el("div", { class: "dim small", style: "margin-top:10px" },
       "进度只存在这台电脑的浏览器里；换机器或重装前请先导出。"),
@@ -97,33 +105,11 @@ export async function render(view) {
       onclick: async () => {
         if (!confirm("确定清空全部学习进度？此操作不可恢复。")) return;
         await clearProgress();
+        if (signal?.aborted) return;
         toast("已清空");
-        setTimeout(() => location.reload(), 600);
+        reloadAfterSave(signal, 600);
       },
     }, "清空学习进度"),
   ));
-}
-
-async function backup() {
-  const text = await exportProgress();
-  const blob = new Blob([text], { type: "application/json" });
-  const a = el("a", { href: URL.createObjectURL(blob), download: `jpstudy-${new Date().toISOString().slice(0, 10)}.json` });
-  a.click();
-  toast("已导出");
-}
-
-function restore() {
-  const input = el("input", { type: "file", accept: "application/json" });
-  input.addEventListener("change", async () => {
-    const f = input.files[0];
-    if (!f) return;
-    try {
-      const n = await importProgress(await f.text());
-      toast(`导入 ${n} 张卡片`);
-      setTimeout(() => location.reload(), 800);
-    } catch (e) {
-      alert(`导入失败：${e.message}`);
-    }
-  });
-  input.click();
+  return unsubscribe;
 }
