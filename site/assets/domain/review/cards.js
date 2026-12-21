@@ -41,7 +41,9 @@ export async function rate(cardRow, rating) {
 
 // 一次导航只读一次卡片。仅在进入复习时收集队列，其他页面只保留计数。
 export async function cardSummary(forReview = false) {
-  return summarizeCards(await allCards(), forReview);
+  const rows = await allCards();
+  const learned = new Set(rows.filter(r => r.card.state !== 0).map(r => r.id));
+  return { ...summarizeCards(rows, forReview), learned };
 }
 
 /** @param {CardRow[]} cards */

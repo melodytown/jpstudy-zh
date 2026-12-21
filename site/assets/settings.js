@@ -10,7 +10,7 @@ import { backupButtons, reloadAfterSave } from "./components/progress-backup.js"
 
 /** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
 export async function render(view, { signal, summary } = {}) {
-  const [{ stats: st }, done] = await Promise.all([summary ?? cardSummary(), completedUnits()]);
+  const [{ stats: st }, done] = await Promise.all([summary ?? cardSummary(), completedUnits(summary)]);
 
   if (signal?.aborted) return;
   view.append(

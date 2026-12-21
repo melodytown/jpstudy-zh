@@ -1,3 +1,5 @@
+import { expressionPractice, dialogueDrills } from "./lesson-practice.mjs";
+import { chapterMap, wordTopics } from "./curriculum.mjs";
 import { buildKana, buildKanaUnit } from "./kana.mjs";
 import { completeRuby as fixRuby } from "./furigana.mjs";
 import { buildSegmenter } from "./tokenize.mjs";
@@ -10,6 +12,15 @@ export function buildSiteData(source) {
   const { byId, gById } = validateSource(source);
   const segment = buildSegmenter(words);
   const files = new Map();
+  const chapters = source.stages && chapterMap(source.stages, source.grammar, phrases);
+  if (chapters) {
+    if (chapters.size !== units.length + 1 || units.some((u, i) =>
+      u.index !== i + 1 || chapters.get(u.index)?.chapter.id !== u.chapterId ||
+      chapters.get(u.index)?.stage.jlptMap.primary !== u.level)) {
+      throw Error("篇章与排课数据不一致，请重新运行 05");
+    }
+    files.set("curriculum-stages.json", { stages: source.stages });
+  }
   const audioOf = name => name && media.has(name) ? name : null;
   const kana = buildKana();
   files.set("kana.json", kana);
@@ -21,7 +32,7 @@ export function buildSiteData(source) {
   const wordsLite = words.map((w) => ({
     i: w.id, w: w.w, r: w.r, z: w.zh, p: w.pitch, a: audioOf(w.audio), l: w.level, u: wordUnit.get(w.id) ?? null,
     k: w.pos?.isVerb ? `v${w.pos.verbGroup ?? ""}` : w.pos?.adj ? `adj-${w.pos.adj}` : w.pos?.isNoun ? "n" : "",
-    d: w.difficulty,
+    d: w.difficulty, rank: w.freqRank, topics: wordTopics(w),
   }));
   files.set("words-lite.json", wordsLite);
 
@@ -32,7 +43,10 @@ export function buildSiteData(source) {
   const listeningItems = []; // 听力库（每单元 2 题选择 + 2 题听写）
   let drillsTotal = 0;
 
+  let lastGrammar;
   for (const u of units) {
+    if (u.grammar.length) lastGrammar = gById.get(u.grammar[0]);
+    const focus = u.lesson ? null : expressionPractice(u, lastGrammar, examplesZh);
     const ws = u.newWordIds.map(id => byId.get(id));
     const sentences = u.sentences.slice(0, 30).map((s) => ({
       ja: s.ja, ruby: fixRuby(s.ruby, s.ja), zh: s.zh, audio: audioOf(s.audio), src: s.src ?? "deck",
@@ -43,6 +57,8 @@ export function buildSiteData(source) {
       index: u.index,
       level: u.level,
       stage: u.stage,
+      lesson: u.lesson,
+      focus: focus ? { ...focus, question: undefined } : undefined,
       grammar: u.grammar.map((gid) => {
         const g = gById.get(gid);
         return {
@@ -58,9 +74,19 @@ export function buildSiteData(source) {
         ex: (w.sentences ?? []).slice(0, 2).map((s) => ({ ja: s.ja, ruby: fixRuby(s.ruby, s.ja), zh: s.zh, audio: audioOf(s.audio) })),
       })),
       sentences,
-      drills: buildDrills(u, ws, byId, segment),
+      drills: u.lesson ? dialogueDrills(u, ws) : buildDrills(u, ws, byId, segment),
     };
 
+    if (focus) unitData.drills.unshift(focus.question);
+    if (u.lesson) {
+      for (const word of unitData.words) {
+        const pos = u.sentences.findIndex(s => s.src === "dialogue" && s.wordIds.includes(word.id));
+        if (pos >= 0) {
+          word.inDialogue = true;
+          word.ex.unshift(sentences[pos]);
+        }
+      }
+    }
     files.set(`units/${u.id}.json`, unitData);
     drillsTotal += unitData.drills.length;
 
@@ -89,6 +115,8 @@ export function buildSiteData(source) {
 
     index.push({
       id: u.id, level: u.level, stage: u.stage, n: u.index,
+      wordIds: u.newWordIds, chapterId: u.chapterId, scene: u.lesson?.title ?? focus?.title ?? chapters?.get(u.index).chapter.scene,
+      keyLine: u.lesson ? sentences[0].ja : focus?.ja, reviewPattern: focus?.review ? focus.pattern : undefined,
       g: u.grammarPatterns, wc: ws.length, sc: sentences.length,
       first: ws.slice(0, 3).map((w) => w.w).join("・"),
     });
@@ -96,7 +124,7 @@ export function buildSiteData(source) {
 
   const u000 = buildKanaUnit(kana, hashSeed, shuffleWith);
   files.set("units/u000.json", u000);
-  index.unshift({ id: "u000", level: "N5", stage: 1, n: 0, g: ["五十音"], wc: 0, sc: 0, first: "あ・か・さ" });
+  index.unshift({ id: "u000", level: "N5", stage: 1, n: 0, wordIds: [], chapterId: chapters?.get(0).chapter.id, scene: chapters?.get(0).chapter.scene, g: ["五十音"], wc: 0, sc: 0, first: "あ・か・さ" });
   files.set("index.json", index);
   files.set("grammar.json", grammarList);
   files.set("listening.json", listeningItems);

@@ -31,8 +31,8 @@ export const preferences = {
   },
   setFavorites: (ids) => localStorage.setItem("favGrammar", JSON.stringify(ids)),
   bestScores() {
-    const scores = readJSON("lhBest");
+    const scores = readJSON("lhBest:v2");
     return scores && typeof scores === "object" && !Array.isArray(scores) ? scores : {};
   },
-  setBestScores: (scores) => localStorage.setItem("lhBest", JSON.stringify(scores)),
+  setBestScores: (scores) => localStorage.setItem("lhBest:v2", JSON.stringify(scores)),
 };

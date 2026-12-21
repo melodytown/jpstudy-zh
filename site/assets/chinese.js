@@ -130,12 +130,16 @@ export function localizeData(url, data) {
   if (url.endsWith("/grammar.json")) {
     data.forEach(localizeGrammar);
   } else if (url.endsWith("/index.json")) {
-    for (const u of data) if (u.g) u.g = u.g.map(grammarTitle);
+    for (const u of data) {
+      if (u.g) u.g = u.g.map(grammarTitle);
+      if (u.reviewPattern) u.reviewPattern = grammarTitle(u.reviewPattern);
+    }
   } else if (url.endsWith("/words-lite.json")) {
     for (const w of data) if (w.z) w.z = gloss(w.z);
   } else if (url.endsWith("/listening.json")) {
     data.forEach(localizeQuestion);
   } else if (/\/units\/u\d+\.json$/.test(url)) {
+    if (data.focus) data.focus.pattern = grammarTitle(data.focus.pattern);
     for (const g of data.grammar ?? []) localizeGrammar(g);
     for (const w of data.words ?? []) {
       if (w.zh) w.zh = gloss(w.zh);

@@ -11,7 +11,7 @@ function fixture() {
   return {
     words: [{ id: "w1", w: "学生", r: "がくせい", zh: "学生", pos: { raw: "名", isNoun: true }, audio: "absent.mp3" }],
     grammar: [{ id: "wa", pattern: "〜は", examples: [{ ja: "私は学生です。", en: "I am a student." }] }],
-    units: [{ id: "u001", level: "N5", stage: 1, index: 1, newWordIds: ["w1"], grammar: ["wa"],
+    units: [{ id: "u001", chapterId: "c01", level: "N5", stage: 1, index: 1, newWordIds: ["w1"], grammar: ["wa"],
       grammarPatterns: ["〜は"], sentences: [{ ja: "私は学生です。", zh: "我是学生。", wordIds: ["w1"] }] }],
     grammarZh: { wa: { note: "表示话题", counter: [] } },
     examplesZh: { "私は学生です。": "我是学生。" }, media: new Set(),
@@ -98,6 +98,11 @@ test("发布失败保留旧数据，成功后清理过期单元，跳过媒体�
   write("content/grammar-zh.json", source.grammarZh);
   write("content/grammar-examples-zh.json", {});
   write("content/phrases.json", { phraseCats: [] });
+  write("content/curriculum-stages.json", { stages: [
+    { id: "s1", order: 1, jlptMap: { primary: "N5" }, chapters: [
+      { id: "c01", unitRange: ["u000", "u001"], grammarIds: [], topics: ["居住"], lifeTasks: ["甲", "乙", "丙"], phraseCatIds: [] },
+    ] },
+  ] });
   write("site/data/old.json", "old");
   write("site/media/old.mp3", "old");
   write("public/media/new.mp3", "new");
@@ -129,4 +134,126 @@ test("发布失败保留旧数据，成功后清理过期单元，跳过媒体�
   assert.deepEqual(fs.readdirSync(file("site/media")).sort(), ["manifest.json", "new.mp3"]);
   assert.equal(JSON.parse(fs.readFileSync(file("site/data/words-lite.json")))[0].a, null);
   assert.deepEqual(fs.readdirSync(file("site")).sort(), ["data", "media"]);
+});
+
+test("同一难度带轮流分配篇章主题词，跨带不抢词", async () => {
+  const { buildCurriculum } = await import("./lib/curriculum.mjs");
+  const stage = { jlptMap: { primary: "N3" } };
+  const chapters = new Map([[0, {}]]);
+  for (let i = 1; i <= 4; i++) chapters.set(i, { stage,
+    chapter: { id: "c" + i, topics: [i <= 2 ? "饮食" : "交通"], grammarIds: [] } });
+  const words = Array.from({ length: 80 }, (_, i) => ({
+    id: "w" + i, level: "N3", difficulty: i < 40 ? 30 : 40, sentences: [],
+    ...(i < 6 || i >= 46 ? { w: "ごはん", zh: "米饭" } : { w: "駅", zh: "车站" }),
+  }));
+  const { units } = buildCurriculum(words, [], [], chapters);
+  assert.deepEqual(units.map(u => u.newWordIds.filter(id => words[Number(id.slice(1))].w === "駅").length),
+    [17, 17, 3, 3]);
+  for (const u of units) {
+    assert.ok(u.newWordIds.every(id => words[Number(id.slice(1))].difficulty === (u.index <= 2 ? 30 : 40)));
+  }
+});
+
+test("V2 发行数据覆盖九幕、26 篇与全词表，语法按配额匀散且重点在指定篇章", async () => {
+  const { chapterMap } = await import("./lib/curriculum.mjs");
+  const read = file => JSON.parse(fs.readFileSync(new URL("../site/data/" + file + ".json", import.meta.url)));
+  const { stages } = read("curriculum-stages");
+  const index = read("index"), grammar = read("grammar"), words = read("words-lite");
+  const refs = chapterMap(stages, grammar, read("phrases"));
+  const chapters = stages.flatMap(s => s.chapters);
+  assert.deepEqual([stages.length, chapters.length, index.length, refs.size], [9, 26, 546, 546]);
+  assert.equal(new Set(chapters.flatMap(c => c.phraseCatIds)).size, 16);
+  const assigned = index.flatMap(u => u.wordIds);
+  assert.equal(assigned.length, 10645);
+  assert.deepEqual(new Set(assigned), new Set(words.map(w => w.i)));
+  for (const [n, u] of index.entries()) {
+    const { stage, chapter } = refs.get(n);
+    assert.equal(u.chapterId, chapter.id);
+    const unit = read("units/" + u.id);
+    if (!n) assert.equal(u.scene, chapter.scene);
+    else if (u.level === "N5") {
+      const { lesson, words, sentences, drills } = unit;
+      assert.equal(u.scene, lesson.title);
+      if (lesson.signs) assert.ok(lesson.caption && lesson.signs.every(row => row.length === 4 && row.every(Boolean)));
+      assert.equal(u.keyLine, sentences[0].ja);
+      assert.ok(lesson.goal && lesson.task && lesson.tip && lesson.turns >= 4);
+      assert.ok(lesson.phraseCatIds.every(id => read("phrases").phraseCats.some(c => c.id === id)));
+      const dialogue = sentences.slice(0, lesson.turns);
+      assert.ok(dialogue.every(s => s.src === "dialogue" && s.zh && s.ruby.map(r => r[0]).join("") === s.ja));
+      if (n <= 10) assert.equal(sentences.length, lesson.turns);
+      const core = words.filter(w => w.inDialogue);
+      assert.ok(core.length >= 2 && core.every(w => dialogue.some(s => s.ja === w.ex[0].ja)), u.id);
+      assert.equal(drills[0].prompt, lesson.checks[0].prompt);
+      assert.equal(drills.filter(d => d.type === "listen").length, 2);
+      assert.ok(!drills.some(d => d.type === "conjugate"));
+      for (const d of drills) {
+        if (d.text || d.ja) assert.ok(dialogue.some(s => s.ja === (d.text ?? d.ja)), u.id);
+        if (d.pairs) {
+          assert.equal(new Set(d.pairs.map(p => p[0])).size, 5);
+          assert.equal(new Set(d.pairs.map(p => p[1])).size, 5);
+        }
+      }
+      if (n === 1) {
+        assert.deepEqual(lesson.signs.map(([arrow, w]) => [arrow, w]), [["←", "バス停"], ["→", "出口"], ["↑", "トイレ"]]);
+        assert.equal(drills[0].answer, "出口 →");
+        assert.deepEqual(unit.grammar.map(g => g.id), ["wa", "desu", "ka-question"]);
+        assert.deepEqual(words.map(w => w.w).slice(0, 5), ["出口", "駅", "地下鉄", "トイレ", "バス停"]);
+      }
+    } else {
+      assert.equal(u.scene, unit.focus.title);
+      if (u.level === "N4") assert.ok(unit.focus.task && unit.focus.task.length > 10, u.id);
+      if (u.id === "u045") {
+        assert.match(unit.focus.task, /旅伴/);
+        assert.match(unit.focus.ja, /ホテル/);
+      }
+      assert.equal(u.keyLine, unit.focus.ja);
+      assert.equal(unit.focus.review, !u.g.length);
+      assert.equal(unit.drills[0].prompt, unit.focus.ja);
+      assert.equal(unit.drills[0].answer, unit.focus.zh);
+    }
+    for (const d of unit.drills) if (d.options) {
+      assert.ok(d.options.includes(d.answer) && d.options.length >= 2, u.id);
+      assert.equal(new Set(d.options).size, d.options.length);
+    }
+    assert.equal(u.level, stage.jlptMap.primary);
+    assert.equal(u.wc, u.wordIds.length);
+    assert.equal(u.n, n);
+  }
+  for (const chapter of chapters) {
+    const ids = new Set(index.filter(u => u.chapterId === chapter.id).map(u => u.id));
+    for (const gid of chapter.grammarIds) assert.ok(ids.has(grammar.find(g => g.id === gid).unitId), gid);
+    assert.ok(words.some(w => ids.has(w.u) && w.topics.some(t => chapter.topics.includes(t))), chapter.id);
+  }
+  for (const level of ["N5", "N4", "N3", "N2", "N1"]) {
+    const units = index.filter(u => u.level === level && u.n);
+    const count = grammar.filter(g => g.level === level).length;
+    if (level === "N5") {
+      assert.equal(new Set(units.map(u => u.scene)).size, 41);
+      assert.ok(units.every(u => u.g.length > 0 && u.g.length <= 3));
+      assert.equal(units.flatMap(u => u.g).length, count);
+      continue;
+    }
+    let seen = 0;
+    for (const [i, u] of units.entries()) {
+      seen += u.g.length;
+      assert.equal(seen, Math.round(count * (i + 1) / units.length));
+      if (!u.g.length) assert.ok(units[i - 1]?.g.length);
+    }
+  }
+});
+
+test("能力护照处理跳课和全程完成，推定进度不计入语法或练习达标", async () => {
+  const { milestones, examProgress } = await import("../site/assets/domain/curriculum.js");
+  const read = file => JSON.parse(fs.readFileSync(new URL("../site/data/" + file + ".json", import.meta.url)));
+  const { stages } = read("curriculum-stages");
+  const index = read("index");
+  const done = new Set(index.map(u => u.id));
+  assert.equal(milestones(stages, { index, done }).next, undefined);
+  done.delete("u021");
+  const { current, next } = milestones(stages, { index, done });
+  assert.deepEqual([current.id, current.current.left, next.id], ["s2", 1, "u021"]);
+  const prog = new Map([["u000", { done: true }], ["u001", { done: true, inferred: true, known: 20 }],
+    ["u002", { done: true, passed: true, known: 1 }]]);
+  const [n5] = examProgress({ index, prog });
+  assert.deepEqual([n5.known, n5.covered, n5.passed, n5.grammar], [21, 2, 1, 81]);
 });

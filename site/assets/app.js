@@ -11,7 +11,7 @@ import { initPronounce } from "./pronounce.js";
 
 const ROUTES = [
   { re: /^#\/$/, nav: "home", title: "日本語 · 课程", load: () => import("./home.js") },
-  { re: /^#\/units$/, nav: "units", title: "日本語 · 课程地图", load: () => import("./units.js") },
+  { re: /^#\/units(?:\/(exam|c\d{2}))?$/, nav: "units", title: "日本語 · 课程地图", load: () => import("./units.js"), args: m => ({ id: m[1] }) },
   { re: /^#\/unit\/(u\d+)$/, nav: "units", title: (m) => `日本語 · ${m[1]}`, load: () => import("./unit.js"), args: (m) => ({ id: m[1] }) },
   { re: /^#\/review$/, nav: "review", title: "日本語 · 复习", load: () => import("./review.js") },
   { re: /^#\/kana$/, nav: "", title: "日本語 · 五十音", load: () => import("./kana.js") },
@@ -21,7 +21,7 @@ const ROUTES = [
   { re: /^#\/grammar\/([\w-]+)$/, nav: "grammar", title: "日本語 · 语法手册", load: () => import("./grammar.js"), args: (m) => ({ id: m[1] }) },
   { re: /^#\/phrases$/, nav: "phrases", title: "日本語 · 短语手册", load: () => import("./phrases.js") },
   { re: /^#\/listening$/, nav: "listening", title: "日本語 · 听力库", load: () => import("./listening.js") },
-  { re: /^#\/reading$/, nav: "reading", title: "日本語 · 阅读库", load: () => import("./reading.js") },
+  { re: /^#\/reading(?:\/(c\d{2}))?$/, nav: "reading", title: "日本語 · 阅读库", load: () => import("./reading.js"), args: m => ({ id: m[1] }) },
   { re: /^#\/search$/, nav: "search", title: "日本語 · 检索", load: () => import("./search.js") },
   { re: /^#\/settings$/, nav: "settings", title: "日本語 · 设置", load: () => import("./settings.js") },
 ];

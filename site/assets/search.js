@@ -1,3 +1,4 @@
+import { lessonTitle } from "./domain/curriculum.js";
 // 全局检索（路由视图）：词 / 语法 / 单元，150ms 防抖
 // 版式 1:1 对齐参考站 search 页（.search-row 体系）
 
@@ -21,7 +22,7 @@ export async function render(view, { signal } = {}) {
   indexes ??= {
     words: searchIndex(wordsLite, w => [w.w, w.r, w.z]),
     grammar: searchIndex(grammar, g => [g.pattern, g.zh?.note, g.meaningEn]),
-    units: searchIndex(index, u => [u.g.join(" "), u.first]),
+    units: searchIndex(index, u => [u.id, u.scene, u.g.join(" "), u.first]),
   };
   view.append(
     el("div", { class: "kicker" }, "けんさく · 检索"),
@@ -85,7 +86,7 @@ export async function render(view, { signal } = {}) {
       for (const u of us) {
         results.append(el("a", { class: "search-row", href: `#/unit/${u.id}` },
           el("div", { class: "sr-main" },
-            el("div", { class: "sr-de jp" }, u.g.join(" / ") || "词汇课"),
+            el("div", { class: "sr-de jp" }, lessonTitle(u)),
             el("div", { class: "sr-zh" }, `${u.first}…`)),
           el("div", { class: "sr-side" }, el("span", { class: "badge" }, u.level), u.id),
         ));

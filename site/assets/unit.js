@@ -1,3 +1,5 @@
+import { phrasePack } from "./phrases.js";
+import { stageName, lessonTitle } from "./domain/curriculum.js";
 import { preferences } from "./storage/preferences.js";
 // 课详情（路由视图）
 // 版式 1:1 对齐参考站 lesson 页：面包屑 → 黄导语 → 词汇表(四列) → 精读(对话式) →
@@ -51,7 +53,7 @@ function appendFooter(view, prev, completeBtn, next) {
 function appendPractice(view, unit, st, { signal, updateDue }) {
   const topics = unit.kind === "kana"
     ? "听音选假名 / 平片配对 / 音节拼读"
-    : "活用 / 助词 / 排序 / 配对 / 听音 / 跟读 / 中译日";
+    : unit.lesson ? "情境判断 / 听懂回答 / 对话接续 / 配对 / 跟读 / 中译日" : "读懂语境 / 活用 / 助词 / 排序 / 配对 / 听音 / 跟读 / 中译日";
   const history = st.best != null ? `　·　历史最好 ${st.best}%（${st.attempts} 次）` : "";
   const host = el("div");
   const intro = el("div", { class: "card" },
@@ -82,19 +84,19 @@ function appendPractice(view, unit, st, { signal, updateDue }) {
 }
 
 // —— u000 五十音入门课 ——
-async function renderKana(view, unit, { prev, next, done, st, signal, updateDue }) {
+async function renderKana(view, unit, { prev, next, done, st, signal, updateDue, stage, chapter }) {
   const kana = await getJSON("data/kana.json");
   if (signal?.aborted) return;
   document.title = `${unit.id} · ${unit.title}`;
   view.textContent = "";
 
   view.append(
-    el("div", { class: "kicker" }, `UNIT 000 · 入门 · ${unit.level}`),
+    el("div", { class: "kicker" }, stageName(stage) + " · " + chapter.title),
     el("h1", { class: "page" }, `第 000 课 · ${unit.title}`),
   );
   view.append(el("div", { class: "crumb" },
     el("a", { href: "#/units" }, "课程"), " › ",
-    el("a", { href: "#/units" }, unit.level), " › ",
+    el("a", { href: "#/units/" + chapter.id }, chapter.title), " › ",
     el("span", {}, unit.id),
     el("div", { class: "spacer" }),
     done ? el("span", { class: "badge ok" }, "✓ 已完成") : null,
@@ -104,6 +106,8 @@ async function renderKana(view, unit, { prev, next, done, st, signal, updateDue 
   view.append(el("div", { class: "intro" },
     "学习平假名与片假名的认读与发音，为正式课程打基础。",
     `学完你将能做到：见假名能读、听发音能写；练习 ≥${PASS_SCORE}% 达标。`));
+
+  view.append(phrasePack(chapter));
 
   // —— 1. 学习目标 ——
   view.append(secTitle(1, "学习目标", "めあて"));
@@ -157,6 +161,9 @@ async function renderKana(view, unit, { prev, next, done, st, signal, updateDue 
         el("div", { class: "dim small", style: "margin-top:2px" }, t.d)),
     ))));
 
+  view.append(secTitle(5, "生活任务", "チャレンジ"));
+  appendTask(view, unit, chapter, st, signal);
+
   // —— 底部导航 ——
   const completeBtn = el("button", { class: "ghost" }, done ? "✓ 已完成" : "完成本课");
   if (done) completeBtn.disabled = true;
@@ -171,60 +178,138 @@ async function renderKana(view, unit, { prev, next, done, st, signal, updateDue 
   appendFooter(view, prev, completeBtn, next);
 }
 
-function taskText(unit) {
-  const ws = unit.words;
-  const names = ws.slice(0, 3).map((w) => w.w).join("、");
-  const templates = [
-    `用今天的 ${ws.length} 个新词（${names}…）各说或各写一个句子，遇到能用出来的场景就用出来。`,
-    `把今天的 ${ws.length} 个新词讲给（想象中的）朋友听，每个词配一件你今天真实见到的事。`,
-    `找一个今天的场景——吃饭、通课、买东西——在心里用日语描述它，至少用上 3 个本课新词（比如 ${names}）。`,
-  ];
-  return templates[unit.index % templates.length];
+function signBoard({ signs, caption }) {
+  return el("div", { class: "station-signs", style: `--sign-count:${signs.length}` },
+    el("div", { class: "sign-caption" }, caption + "　·　点按听读音"),
+    signs.map(([arrow, word, kana, zh]) => el("button", { class: "station-sign", onclick: () => speak(word) },
+      el("span", { class: "direction" }, arrow),
+      el("span", { class: "jp" }, word, kana === word ? null : el("small", {}, kana)),
+      el("span", {}, zh))));
 }
 
-/** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
-export async function render(view, { id = "u001", signal, updateDue } = {}) {
-  const [unit, index, st] = await Promise.all([
-    getJSON(`data/units/${id}.json`),
-    getJSON("data/index.json"),
-    progressForUnit(id),
-  ]);
-  const pos = index.findIndex((u) => u.id === id);
-  const prev = index[pos - 1];
-  const next = index[pos + 1];
-  if (signal?.aborted) return;
-  const done = !!st.done;
+function wordGroup(title, words) {
+  return el("section", { class: "lesson-group" },
+    el("h3", {}, title),
+    el("div", { class: "lesson-words" }, words.map(w =>
+      el("button", { class: "lesson-word", title: "朗读 " + w.w,
+        onclick: () => w.audio ? playAudio(w.audio) : speak(w.w) },
+        el("b", { class: "jp" }, w.w),
+        el("span", { class: "dim small" }, w.r !== w.w && !/[a-z]/i.test(w.r) ? w.r : "", "　▶"),
+        el("span", { class: "small" }, w.zh)))));
+}
 
-  // —— 000 号课：五十音入门（无词/语法，专用版式） ——
-  if (unit.kind === "kana") return renderKana(view, unit, { prev, next, done, st, signal, updateDue });
+function starterVocabulary(unit) {
+  const { groups } = unit.lesson;
+  if (groups) {
+    let start = 0;
+    return groups.map(([title, count]) => {
+      const group = wordGroup(title, unit.words.slice(start, start + count));
+      start += count;
+      return group;
+    });
+  }
+  const core = unit.words.filter(w => w.inDialogue);
+  const extra = unit.words.filter(w => !core.includes(w));
+  return [wordGroup("对话里的新词", core),
+    el("details", { class: "lesson-extra" }, el("summary", {}, "展开本课其他新词"),
+      wordGroup("拓展词汇", extra))];
+}
 
-  const title = unit.grammar.map((g) => g.pattern).join(" / ") || `第 ${unit.index} 课`;
-  document.title = `${unit.id} · ${title}`;
-  view.textContent = "";
+function dialogueBox(lines, roles = false) {
+  const dialog = el("div", { class: "dialogue card" });
+  if (roles) {
+    const toggle = el("button", { class: "ghost small", onclick: () => {
+      const hidden = dialog.classList.toggle("hide-translation");
+      toggle.textContent = hidden ? "显示中文" : "遮住中文";
+    } }, "遮住中文");
+    dialog.append(el("div", { class: "row" }, "先听一遍，再和同伴交换角色。", toggle));
+  }
+  lines.forEach((s, k) => {
+    dialog.append(el("div", { class: `dline ${k % 2 ? "b" : "a"}` },
+      el("span", { class: "sp" }, roles ? (k % 2 ? "乙" : "甲") : String(k + 1).padStart(2, "0")),
+      el("span", {},
+        el("span", { class: "jp" }, rubySpan(s.ruby, "ja")),
+        el("span", { class: "zh" }, s.zh),
+        el("span", { class: "row", style: "margin-top:4px" },
+          s.audio ? audioBtn(s.audio) : el("button", { class: "play", title: "朗读", onclick: () => speak(s.ja) }, "🗣"),
+          slowButton(s.ja),
+          s.src === "tatoeba" ? el("span", { class: "badge" }, "Tatoeba") : null))));
+  });
+  return dialog;
+}
 
-  // —— 头部：kicker + 大标题 + 面包屑 ——
-  view.append(
-    el("div", { class: "kicker" }, `UNIT ${unit.id.slice(1)} · STAGE ${unit.stage} · ${unit.level}`),
-    el("h1", { class: "page" }, title),
-  );
-  const crumb = el("div", { class: "crumb" },
-    el("a", { href: "#/units" }, "课程"), " › ",
-    el("a", { href: "#/units" }, unit.level), " › ",
-    el("span", {}, unit.id),
-    el("div", { class: "spacer" }),
-    done ? el("span", { class: "badge ok" }, "✓ 已完成") : null,
-    st.passed ? el("span", { class: "badge ok" }, `达标 ${st.best}%`) : null,
-    el("span", { class: "badge" }, `新词 ${unit.words.length}`),
-  );
-  view.append(crumb);
+function starterLesson(view, unit, chapter, st, signal) {
+  const lesson = unit.lesson;
+  if (lesson.signs) view.append(signBoard(lesson));
+  view.append(secTitle(1, "情境对话", "会話"), dialogueBox(unit.sentences.slice(0, lesson.turns), true),
+    secTitle(2, "从对话学表达", "表現"),
+    el("div", { class: "card grammar-box" }, el("p", {}, lesson.tip),
+      el("div", { class: "row" }, unit.grammar.map(g =>
+        el("a", { class: "btn jp", href: "#/grammar/" + g.id }, g.pattern + " ↗")))),
+    secTitle(3, "本课新词", "単語"), ...starterVocabulary(unit),
+    phrasePack({ ...chapter, scene: lesson.title, phraseCatIds: lesson.phraseCatIds }));
+  if (unit.sentences.length > lesson.turns) {
+    view.append(el("details", { class: "lesson-extra" },
+      el("summary", {}, "跨课复习 · 已学词精读"),
+      dialogueBox(unit.sentences.slice(lesson.turns))));
+  }
+  view.append(secTitle(4, "生活任务", "チャレンジ"));
+  appendTask(view, unit, chapter, st, signal);
+  view.append(secTitle(5, "情境练习", "練習"));
+}
 
-  // —— 导语（黄） ——
-  view.append(el("div", { class: "intro" },
-    `本课 ${unit.words.length} 个新词、${unit.grammar.length} 个语法点、${unit.sentences.length} 句精读。`,
-    `学完你将能读懂与「${unit.words.slice(0, 3).map((w) => w.w).join("、")}」有关的句子；练习 ≥${PASS_SCORE}% 达标。`));
+function regularLesson(view, unit, chapter, st, signal, index, pos) {
+  const f = unit.focus;
+  if (f) {
+    view.append(el("div", { class: "card lesson-focus" },
+      el("div", { class: "kicker" }, f.review ? "换个语境再试一次" : "先听例句，猜一猜意思"),
+      el("p", { class: "jp" }, f.furigana ? el("span", { html: furiganaToRuby(f.furigana) }) : f.ja),
+      el("div", { class: "row" }, playBtn("朗读", ICO_SENT, { audio: null, text: f.ja }), slowButton(f.ja)),
+      el("details", {}, el("summary", {}, "查看中文"), f.zh)));
+  }
+  view.append(secTitle(1, "从例句学表达", "表現"));
+  const gbox = el("div", { class: "card grammar-box" });
+  if (!unit.grammar.length) {
+    const last = index.slice(0, pos).reverse().find(u => u.g.length);
+    gbox.append(el("div", {}, "场景巩固 · 试着用本课新词改写上一课的例句。 ",
+      el("a", { href: "#/unit/" + last.id }, "回顾 " + last.g.join(" / ") + " →")));
+  }
+  for (const g of unit.grammar) {
+    const ex = g.examples?.[0];
+    gbox.append(
+      el("div", { class: "grow" },
+        el("a", { class: "gpat jp", href: "#/grammar/" + g.id }, g.pattern + " ↗"),
+        el("div", {}, g.formation ? el("span", { class: "badge" }, `接续：${g.formation}`) : null),
+        el("div", { class: "gex jp" }, ex
+          ? (ex.furigana ? el("span", { html: furiganaToRuby(ex.furigana) }) : ex.ja)
+          : ""),
+      ),
+      g.zh?.note ? el("p", { class: "gnote" }, g.zh.note) : null,
+    );
+  }
+  view.append(gbox);
 
+  // —— 4. 提示框（同形异义 / 反例） ——
+  const tips = [];
+  for (const w of unit.words) {
+    if (w.confusable) tips.push(`⚠ 「${w.w}」同形异义：日语义是「${w.confusable.ja}」，别按中文直觉理解成「${w.confusable.zh}」。`);
+  }
+  for (const g of unit.grammar) {
+    for (const c of g.zh?.counter ?? []) tips.push(`反例/陷阱：${c}`);
+    if (tips.length >= 3) break;
+  }
+  if (tips.length) {
+    view.append(secTitle(2, "提示", "ワンポイント"));
+    view.append(el("div", { class: "tip-box card" }, tips.slice(0, 3).map((t) => el("div", {}, t))));
+  }
+
+  let step = tips.length ? 3 : 2;
+  view.append(secTitle(step++, "生活任务", "チャレンジ"));
+  appendTask(view, unit, chapter, st, signal);
+
+  view.append(phrasePack(chapter));
   // —— 1. 新词：四列词汇表 ——
-  view.append(secTitle(1, "新词", "たんご"));
+  view.append(secTitle(step++, "本课词汇", "たんご"));
   const table = el("table", { class: "vocab-table" });
   table.append(el("tr", {},
     el("th", {}, "词"), el("th", {}, "释义"), el("th", {}, "例句"), el("th", {}, "朗读")));
@@ -250,67 +335,42 @@ export async function render(view, { id = "u001", signal, updateDue } = {}) {
   }
   view.append(el("div", { class: "card", style: "padding:8px 12px" }, table));
   // —— 2. 精读：对话式行（交替底色，1:1 参考站 .dialogue/.dline） ——
-  view.append(secTitle(2, "精读", "ほんぶん"));
-  const dialog = el("div", { class: "dialogue card" });
-  unit.sentences.forEach((s, k) => {
-    dialog.append(el("div", { class: `dline ${k % 2 ? "b" : "a"}` },
-      el("span", { class: "sp" }, String(k + 1).padStart(2, "0")),
-      el("span", {},
-        el("span", { class: "jp" }, rubySpan(s.ruby, "ja")),
-        el("span", { class: "zh" }, s.zh),
-        el("span", { class: "row", style: "margin-top:4px" },
-          s.audio
-            ? audioBtn(s.audio)
-            : el("button", { class: "play", title: "系统语音朗读", onclick: () => speak(s.ja) }, "🗣"),
-          slowButton(s.ja),
-          s.src === "tatoeba" ? el("span", { class: "badge" }, "Tatoeba") : null),
-      ),
-    ));
-  });
-  view.append(dialog);
+  view.append(secTitle(step++, "跨课复习与精读", "ほんぶん"));
+  view.append(dialogueBox(unit.sentences));
 
-  // —— 3. 语法框 ——
-  view.append(secTitle(3, "语法", "ぶんぽう"));
-  const gbox = el("div", { class: "card grammar-box" });
-  if (!unit.grammar.length) {
-    gbox.append(el("div", { class: "dim" }, "这一带的语法已经教完，剩下的是按难度推进的词汇课。"));
-  }
-  for (const g of unit.grammar) {
-    const ex = g.examples?.[0];
-    gbox.append(
-      el("div", { class: "grow" },
-        el("div", { class: "gpat jp" }, g.pattern),
-        el("div", {}, g.formation ? el("span", { class: "badge" }, `接续：${g.formation}`) : null),
-        el("div", { class: "gex jp" }, ex
-          ? (ex.furigana ? el("span", { html: furiganaToRuby(ex.furigana) }) : ex.ja)
-          : ""),
-      ),
-      g.zh?.note ? el("p", { class: "gnote" }, g.zh.note) : null,
-    );
-  }
-  view.append(gbox);
+  view.append(secTitle(step, "练习", "れんしゅう"));
+}
 
-  // —— 4. 提示框（同形异义 / 反例） ——
-  const tips = [];
-  for (const w of unit.words) {
-    if (w.confusable) tips.push(`⚠ 「${w.w}」同形异义：日语义是「${w.confusable.ja}」，别按中文直觉理解成「${w.confusable.zh}」。`);
-  }
-  for (const g of unit.grammar) {
-    for (const c of g.zh?.counter ?? []) tips.push(`反例/陷阱：${c}`);
-    if (tips.length >= 3) break;
-  }
-  if (tips.length) {
-    view.append(secTitle(4, "提示", "ワンポイント"));
-    view.append(el("div", { class: "tip-box card" }, tips.slice(0, 3).map((t) => el("div", {}, t))));
-  }
+// 任务区单独练习，原路牌和练习答案始终保持一致。
+function signChallenge(lesson) {
+  const { indices: [a, b], answers } = lesson.swap;
+  const signs = lesson.signs.map(row => row.slice());
+  const field = el("div", { class: "sign-challenge" });
+  const board = el("div", { "aria-live": "polite" }, signBoard(lesson));
+  const solution = el("details", { hidden: "" },
+    el("summary", {}, "查看参考答案"),
+    answers.map(text => el("button", { class: "ghost jp", onclick: () => speak(text) }, text, " ▶")));
+  const toggle = el("button", { class: "ghost", onclick: () => {
+    [signs[a][0], signs[b][0]] = [signs[b][0], signs[a][0]];
+    const changed = signs[a][0] !== lesson.signs[a][0];
+    toggle.textContent = changed ? "还原指示牌" : "对调两个箭头";
+    solution.open = false;
+    solution.hidden = !changed;
+    board.replaceChildren(signBoard({ signs, caption: changed ? "方向已变 · 试着说一说" : lesson.caption }));
+  } }, "对调两个箭头");
+  field.append(board, toggle, solution);
+  return field;
+}
 
-  // —— 5. 生活任务 ——
-  view.append(secTitle(tips.length ? 5 : 4, "生活任务", "チャレンジ"));
+function appendTask(view, unit, chapter, st, signal) {
   const taskBox = el("div", { class: "task-box card" },
     el("div", { class: "kicker" }, "チャレンジ"),
-    el("h3", {}, "把今天学的用进生活"),
-    el("p", {}, taskText(unit)),
+    el("h3", {}, unit.lesson?.title ?? unit.focus?.title ?? chapter.scene),
+    unit.focus
+      ? el("p", {}, unit.focus.task ?? ("先遮住日文，根据「" + unit.focus.zh + "」复述例句。再用「" + unit.focus.pattern + "」改说一件和自己有关的事。"))
+      : el("p", {}, unit.lesson?.task ?? chapter.lifeTasks[(unit.index - Number(chapter.unitRange[0].slice(1))) % chapter.lifeTasks.length]),
   );
+  if (unit.lesson?.swap) taskBox.append(signChallenge(unit.lesson));
   const taskBtn = el("button", { class: "ghost" }, st.taskDone ? "✓ 已打卡" : "☐ 我完成了");
   if (st.taskDone) taskBtn.disabled = true;
   taskBtn.addEventListener("click", async () => {
@@ -322,22 +382,70 @@ export async function render(view, { id = "u001", signal, updateDue } = {}) {
   });
   taskBox.append(el("div", { class: "row", style: "margin-top:12px" }, taskBtn));
   view.append(taskBox);
+}
 
-  // —— 6. 练习（7 题型引擎） ——
-  const exSec = secTitle(tips.length ? 6 : 5, "练习", "れんしゅう");
-  view.append(exSec);
+/** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
+export async function render(view, { id = "u001", signal, updateDue, summary } = {}) {
+  const [unit, index, st, { stages }] = await Promise.all([
+    getJSON(`data/units/${id}.json`),
+    getJSON("data/index.json"),
+    progressForUnit(id, summary),
+    getJSON("data/curriculum-stages.json"),
+  ]);
+  const pos = index.findIndex((u) => u.id === id);
+  const prev = index[pos - 1];
+  const next = index[pos + 1];
+  if (signal?.aborted) return;
+  const done = st.done && !st.inferred;
+  const entry = index[pos];
+  const stage = stages.find(s => s.chapters.some(c => c.id === entry.chapterId));
+  const chapter = stage.chapters.find(c => c.id === entry.chapterId);
+
+  // —— 000 号课：五十音入门（无词/语法，专用版式） ——
+  if (unit.kind === "kana") return renderKana(view, unit, { prev, next, done, st, signal, updateDue, stage, chapter });
+
+  const title = lessonTitle(entry);
+  document.title = `${unit.id} · ${title}`;
+  view.textContent = "";
+
+  // —— 头部：kicker + 大标题 + 面包屑 ——
+  view.append(
+    el("div", { class: "kicker" }, stageName(stage) + " · " + stage.ja + "　≈ " + unit.level),
+    el("h1", { class: "page" }, title),
+  );
+  const crumb = el("div", { class: "crumb" },
+    el("a", { href: "#/units" }, "课程"), " › ",
+    el("a", { href: "#/units/" + chapter.id }, chapter.title), " › ",
+    el("span", {}, unit.id),
+    el("div", { class: "spacer" }),
+    done ? el("span", { class: "badge ok" }, "✓ 已完成") : null,
+    st.passed ? el("span", { class: "badge ok" }, `达标 ${st.best}%`) : null,
+    el("span", { class: "badge" }, `新词 ${unit.words.length}`),
+  );
+  view.append(crumb);
+
+  // —— 导语（黄） ——
+  view.append(el("div", { class: "intro" },
+    unit.lesson?.goal ?? (unit.focus?.task ? "先听例句，想一想怎么开口。" + unit.focus.task : "本课练习「" + entry.scene + "」。先听下面的例句，再试着用自己的话复述。"),
+    unit.lesson ? `对话 ${unit.lesson.turns} 句，学习 ${unit.grammar.length} 个表达，含拓展词共 ${unit.words.length} 词。` :
+      `本课 ${unit.words.length} 个新词、${unit.grammar.length} 个新语法点、${unit.sentences.length} 句精读。`,
+    st.inferred ? "本课词汇已全部复习，进度为推定完成。学完本课后可确认语法覆盖。" :
+      st.known ? "其中已学 " + st.known + " 词。" : ""));
+
+  if (unit.lesson) starterLesson(view, unit, chapter, st, signal);
+  else regularLesson(view, unit, chapter, st, signal, index, pos);
   appendPractice(view, unit, st, { signal, updateDue });
 
   // —— 底部导航 ——
   const completeBtn = el("button", { class: "ghost" },
-    done ? "已加入复习" : `完成本课，把 ${unit.words.length} 个词加入复习`);
+    done ? "已加入复习" : st.inferred ? "确认学完本课" : `完成本课，把 ${unit.words.length} 个词加入复习`);
   if (done) completeBtn.disabled = true;
   completeBtn.addEventListener("click", async () => {
     const r = await ensureUnitCards(unit.id, unit.words.map((w) => w.id));
     if (signal?.aborted) return;
     completeBtn.disabled = true;
-    completeBtn.textContent = r.existed ? "这一课已经在复习里了" : `已加入 ${r.added} 张卡片`;
-    toast(r.existed ? "已存在" : `+${r.added} 张卡${r.checkedIn ? "，今日已自动打卡" : ""}`);
+    completeBtn.textContent = r.existed || !r.added ? "✓ 已完成" : `已加入 ${r.added} 张卡片`;
+    toast(r.added ? `已加入 ${r.added} 张卡片` : "已确认完成，保留原复习进度");
     updateDue?.();
   });
   appendFooter(view, prev, completeBtn, next);

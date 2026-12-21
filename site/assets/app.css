@@ -578,7 +578,7 @@ button.ghost { background: transparent; color: var(--ink2); }
 .wort-card .row { margin-top: auto; padding-top: 20px; }
 .map-card { padding: 28px 30px; gap: 14px; }
 .map-total { font-family: var(--font-display); font-size: 2.2rem; font-weight: 700; line-height: 1.2; margin-top: 8px; }
-.map-card .map-row { grid-template-columns: 112px 1fr 64px auto; font-size: 1rem; }
+.map-card .map-row { grid-template-columns: 160px 1fr 62px 140px; font-size: 1rem; }
 .map-card .map-row .mbar { height: 10px; }
 .map-card .map-row .ml { font-size: .98rem; }
 .explore-row { margin-top: 0; gap: 12px; }
@@ -960,17 +960,6 @@ label.inline select { flex: 1 1 200px; min-width: 0; max-width: 100%; }
 /* ============ 窄屏收尾：首页课程地图行 / 课程卡网格 ============ */
 /* 位置必须在 ≤900px 块之后：.map-card .map-row 的列宽覆盖同特异性，靠源顺序取胜 */
 @media (max-width: 560px) {
-  /* 地图行四列（标签/进度条/计数/达标胶囊）在手机上挤没进度条，改两行 */
-  .map-row, .map-card .map-row {
-    grid-template-columns: 1fr auto auto;
-    grid-template-areas: "ml mc bd" "bar bar bar";
-    gap: 6px 10px;
-  }
-  .map-row .ml { grid-area: ml; }
-  .map-row .mbar { grid-area: bar; }
-  .map-row .mc { grid-area: mc; }
-  .map-row > .badge { grid-area: bd; }
-
   /* 课程卡两列在手机上每张仅 ~170px，转单列 */
   .unit-grid { grid-template-columns: 1fr; }
 }
@@ -993,3 +982,85 @@ label.inline select { flex: 1 1 200px; min-width: 0; max-width: 100%; }
 .play-btn .ico svg { display: block; }
 .play-btn.tts { color: var(--muted); } /* 无录音退回系统语音的按钮弱化 */
 .play-btn.tts:hover { color: var(--accent); }
+
+/* 九幕课程地图与能力护照 */
+.passport { display: grid; align-content: start; gap: 13px; min-width: 0; }
+.passport h2, .exam-panel h2 { border: 0; margin: 0; padding: 0; }
+.passport-mark { color: var(--bad); border: 3px double; font-size: 1.65rem; line-height: 1;
+  border-radius: 7px; padding: 8px; transform: rotate(-5deg); }
+.media-estimate { border-top: 1px dashed var(--line2); padding-top: 10px; }
+.media-estimate .row { margin-top: 5px; display: grid; grid-template-columns: 72px 1fr 34px; }
+.passport .ph-bar, .exam-panel .ph-bar { display: block; }
+.map-card .badge { justify-self: end; }
+.map-card .map-row:hover .ml { color: var(--accent); }
+.phase-head { width: 100%; border: 0; border-radius: 0; background: transparent; text-align: left; }
+.stage-brief { padding: 12px 22px; background: var(--panel2); line-height: 1.8; }
+.stage-brief ul { margin: 5px 0; padding-inline-start: 20px; color: var(--ink2); font-size: .92rem; }
+.chapter { border-top: 1px solid var(--line); scroll-margin-top: 70px; }
+.chapter > summary, .phrase-pack > summary { cursor: pointer; padding: 15px 22px; font-weight: 600; }
+.chapter > summary:hover, .phrase-pack > summary:hover { color: var(--accent); }
+.chapter > summary .badge { display: inline-block; margin-left: 10px; font-weight: 400; }
+.chapter > .btn { display: inline-block; margin: 0 22px 14px; }
+.phrase-pack { border: 1px dashed var(--line2); border-radius: 10px; margin: 12px 0; }
+.chapter .phrase-pack { margin: 0 22px 14px; }
+.phrase-pack > summary { color: var(--accent); padding: 12px; font-size: .93rem; }
+.phrase-pack > div { padding: 0 12px; }
+.phrase-pack h2 { margin-top: 6px; }
+.exam-panel { display: grid; grid-template-columns: auto repeat(3, 1fr) auto; align-items: center; gap: 20px; }
+.exam-panel .ph-bar { margin: 6px 0; }
+.crumb { flex-wrap: wrap; }
+.unit-card, h1.page, .hero-row > *, .rd-card-title { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 650px) {
+  .map-card { padding: 16px; }
+  .map-card .map-row { grid-template-columns: 1fr auto auto; grid-template-areas: "ml mc bd" "bar bar bar"; gap: 6px 10px; }
+  .map-card .map-row .ml { grid-area: ml; font-size: .85rem; }
+  .map-card .map-row .mbar { grid-area: bar; }
+  .map-card .map-row .mc { grid-area: mc; }
+  .map-card .map-row .badge { grid-area: bd; font-size: 11px; }
+  .phase-head { flex-wrap: wrap; gap: 8px; padding: 14px; }
+  .ph-title { width: 100%; justify-content: space-between; }
+  .chapter > summary, .stage-brief { padding: 12px; }
+  .chapter .phrase-pack { margin: 0 10px 10px; }
+  .unit-grid { padding: 4px 10px 12px; gap: 10px; }
+  .exam-panel { grid-template-columns: repeat(3, 1fr); padding: 12px; gap: 12px; font-size: .87rem; }
+  .exam-panel h2 { grid-column: 1 / -1; }
+  .exam-panel a { grid-column: 1 / -1; }
+  .hero-row { grid-template-columns: minmax(0, 1fr); }
+  .start-card .page, h1.page { font-size: 1.65rem; line-height: 1.35; }
+}
+
+/* 从站内标识、对话到练习 */
+.station-signs { display: grid; grid-template-columns: repeat(var(--sign-count), minmax(0, 1fr)); gap: 1px; background: #45655f; color: #fffdf3; border-radius: var(--r); overflow: hidden; }
+.sign-caption { grid-column: 1 / -1; font-size: .82rem; letter-spacing: .05em; padding: 9px 16px; background: #153935; }
+.station-sign { display: flex; align-items: center; justify-content: center; gap: 14px; background: #1c4943; color: inherit; font: inherit; padding: 17px 8px; border: none; cursor: pointer; }
+.sign-challenge { margin: 14px 0; }
+.sign-challenge .station-signs { border: 1px solid #527870; margin-bottom: 12px; }
+.sign-challenge summary { cursor: pointer; margin: 12px 0; }
+.sign-challenge .jp.ghost { margin: 0 8px 8px 0; }
+.station-sign:hover, .station-sign:focus-visible { background: #286057; }
+.station-sign .direction { font-size: 1.45rem; line-height: 1; color: #ffdc77; }
+.station-sign .jp { font-size: 1.22rem; font-weight: 700; line-height: 1.45; }
+.station-sign small { display: block; font-weight: 400; font-size: .8rem; }
+.station-sign > :last-child { color: #d3e6dd; font-size: .86rem; }
+.dialogue.hide-translation .zh { display: none; }
+.dialogue > .row { justify-content: space-between; color: var(--muted); font-size: .88rem; margin-bottom: 12px; }
+.dialogue .jp { font-size: 1.12rem; }
+.lesson-group h3 { font-size: .95rem; margin: 16px 0 8px; }
+.lesson-words { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(198px, 100%), 1fr)); gap: 8px; }
+.lesson-word { text-align: left; font: inherit; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); padding: 10px 14px; cursor: pointer; overflow-wrap: anywhere; }
+.lesson-word:hover { background: var(--panel2); }
+.lesson-word .jp { margin-right: 7px; font-size: 1.08rem; }
+.lesson-word > :last-child { display: block; margin-top: 3px; }
+.lesson-extra { padding: 12px 0; margin: 10px 0; border-block: 1px solid var(--line); }
+.lesson-extra summary, .lesson-focus summary { cursor: pointer; color: var(--ink); font-weight: 600; }
+.lesson-focus details { margin-top: 12px; }
+.lesson-focus .jp { font-size: 1.28rem; }
+@media (max-width: 790px) {
+  .station-signs { grid-template-columns: 1fr; }
+  .station-sign { justify-content: start; padding: 9px 16px; }
+  .station-sign .jp { font-size: 1.15rem; }
+  .station-sign small { display: inline; margin-left: 8px; }
+  .station-sign > :last-child { margin-left: auto; }
+  .dialogue .dline { grid-template-columns: 22px 1fr; padding: 10px 8px; gap: 6px; }
+  .lesson-words { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

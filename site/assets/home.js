@@ -1,17 +1,11 @@
-// 首页（路由视图）：start-card（自动定位下一课）+ 打卡印章卡 + hero-row（每日一词 / 课程地图）+ 探索胶囊
-// 版式 1:1 对齐参考站 home 页
-
 import { el, toast } from "./core/dom.js";
 import { getJSON } from "./core/resources.js";
 import { wordButton, slowButton } from "./components/audio-button.js";
-import { cardSummary } from "./domain/review/cards.js";
+import { journey, lessonTitle, stageName, mediaCoverage, percent } from "./domain/curriculum.js";
 import { reviewCount } from "./domain/review/queue.js";
-import { courseSummary } from "./domain/progress.js";
 import { checkinToday, checkinState } from "./domain/checkin.js";
 import { backupButtons } from "./components/progress-backup.js";
 import { dayStr } from "./core/date.js";
-
-const LEVEL_NAME = { N5: "N5 · 入门", N4: "N4 · 基础", N3: "N3 · 中级", N2: "N2 · 中上", N1: "N1 · 高级" };
 
 // 每日一词：按日期确定性选取（一天一词，不刷新不变）
 function wordOfTheDay(words) {
@@ -23,23 +17,20 @@ function wordOfTheDay(words) {
 
 /** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
 export async function render(view, { signal, summary } = {}) {
-  const [index, { done, prog, ci }, { stats: st }] = await Promise.all([
-    getJSON("data/index.json"), courseSummary(), summary ?? cardSummary(),
-  ]);
+  const { index, done, ci, stats: st, groups, current, next, learned } = await journey(summary);
   if (signal?.aborted) return;
-  const next = index.find((u) => !done.has(u.id)) ?? index[0];
   view.textContent = "";
   view.classList.add("home-view"); // 首页铺满视口，三模块放大
 
   // —— start-card：继续学习 ——
   const dueTotal = reviewCount(st); // 与侧栏徽标同口径
   const start = el("div", { class: "start-card card" },
-    el("div", { class: "kicker" }, "つづきから · 继续学习"),
-    el("h1", { class: "page" }, `${next.id} · ${(next.g.join(" / ") || "词汇课").slice(0, 30)}`),
+    el("div", { class: "kicker" }, next ? stageName(current) + "　/　" + current.current.title : "九幕全程已完成"),
+    el("h1", { class: "page" }, next ? next.id + " · " + lessonTitle(next) : "温故知新"),
     el("div", { class: "dim" },
       `已学 ${done.size}/${index.length} 课 · 卡片 ${st.total} 张（待复习 ${st.due} / 未学 ${st.fresh}）`),
     el("div", { class: "row", style: "margin-top:16px" },
-      el("a", { class: "btn primary", href: `#/unit/${next.id}` }, "开始学 →"),
+      el("a", { class: "btn primary", href: next ? `#/unit/${next.id}` : "#/units" }, next ? "开始学 →" : "回顾课程"),
       el("a", { class: "btn", href: "#/review" }, `去复习${dueTotal ? `（${dueTotal}）` : ""}`),
       el("a", { class: "btn", href: "#/kana" }, "五十音"),
     ),
@@ -49,29 +40,40 @@ export async function render(view, { signal, summary } = {}) {
   // —— 打卡栏目：印章卡（手动 + 完成一课自动盖章）——
   view.append(stampCard(ci));
 
-  // —— hero-row：每日一词 + 课程地图 ——
+  // —— hero-row：能力护照 + 每日一词 ——
   const wort = el("div", { class: "wort-card card" },
     el("div", { class: "kicker" }, "每日一词 · 今日のことば"));
-  loadDailyWord(wort, signal);
+  const media = el("div", { class: "media-estimate" });
+  loadDailyWord(wort, signal, media, learned);
+  const chapters = groups.flatMap(s => s.chapters);
+  const c = current.current;
+  const level = current.jlptMap.primary;
+  const levelUnits = index.filter(u => u.level === level);
+  const levelPct = percent(levelUnits.filter(u => done.has(u.id)).length, levelUnits.length);
+  const passport = el("section", { class: "card passport" },
+    el("div", { class: "row" }, el("div", { class: "kicker" }, "我的日语能力护照 · パスポート"),
+      el("div", { class: "spacer" }), el("a", { href: "#/units/exam" }, "考级透视 →")),
+    el("div", { class: "row" }, el("span", { class: "passport-mark jp" }, current.stamp),
+      el("div", {}, el("h2", {}, stageName(current) + "　" + current.pct + "%"),
+        el("div", { class: "dim small" }, current.ja + " · 已学 " + learned.size + " 词"))),
+    el("div", { class: "ph-bar" }, el("i", { style: "width:" + current.pct + "%" })),
+    el("div", {}, current.tagline),
+    el("div", { class: "dim small" }, "本幕目标 ≈ JLPT " + current.jlptMap.label + " · CEFR " + current.jlptMap.cefr),
+    el("div", { class: "small" }, level + " 课程进度 " + levelPct + "% · " + current.finished + "/" + current.units.length + " 课（本幕）"),
+    el("a", { href: "#/units/" + c.id }, "已完成 " + chapters.filter(ch => !ch.left).length + "/" + chapters.length
+      + " 篇" + (c.left ? " · 「" + c.scene + "」还差 " + c.left + " 课 →" : " · 回顾终章 →")),
+    media);
+  view.append(el("div", { class: "hero-row" }, passport, wort));
 
-  const map = el("div", { class: "map-card card" },
-    el("div", { class: "kicker" }, "课程地图 · コースマップ"),
-    el("div", { class: "map-total jp" }, `${done.size} / ${index.length}`),
-    el("div", { class: "dim small" }, "已完成课时 · 点行进入课程页"),
-  );
-  for (const level of ["N5", "N4", "N3", "N2", "N1"]) {
-    const us = index.filter((u) => u.level === level);
-    if (!us.length) continue;
-    const finished = us.filter((u) => done.has(u.id)).length;
-    const passed = us.filter((u) => prog.get(u.id)?.passed).length;
-    map.append(el("a", { class: "map-row", href: "#/units" },
-      el("span", { class: "ml" }, LEVEL_NAME[level]),
-      el("span", { class: "mbar" }, el("i", { style: `width:${Math.round((finished / us.length) * 100)}%` })),
-      el("span", { class: "mc" }, `${finished}/${us.length}`),
-      passed ? el("span", { class: "badge ok" }, `达标 ${passed}`) : null,
-    ));
+  const map = el("section", { class: "map-card card" }, el("div", { class: "kicker" }, "九幕课程地图 · コースマップ"));
+  for (const s of groups) {
+    map.append(el("a", { class: "map-row", href: "#/units/" + s.current.id },
+      el("span", { class: "ml" }, stageName(s)),
+      el("span", { class: "mbar" }, el("i", { style: "width:" + s.pct + "%" })),
+      el("span", { class: "mc" }, s.finished + "/" + s.units.length),
+      el("span", { class: "badge" }, "≈ " + s.jlptMap.primary + " · " + s.jlptMap.cefr)));
   }
-  view.append(el("div", { class: "hero-row" }, wort, map));
+  view.append(map);
 
   // —— 探索胶囊 ——
   view.append(el("div", { class: "explore-row" },
@@ -83,8 +85,8 @@ export async function render(view, { signal, summary } = {}) {
   ));
 }
 
-// 词表较大，不阻塞继续学习和打卡。重试只更新这张卡。
-async function loadDailyWord(card, signal) {
+// 词表较大，不阻塞继续学习和打卡。重试同时更新媒介词汇估算。
+async function loadDailyWord(card, signal, media, learned) {
   const status = el("div", { class: "wzh" }, "正在加载…");
   card.append(status);
   let words;
@@ -94,11 +96,15 @@ async function loadDailyWord(card, signal) {
     if (signal?.aborted) return;
     status.replaceChildren("每日一词暂时无法加载　", el("button", { class: "play", onclick: () => {
       status.remove();
-      loadDailyWord(card, signal);
+      loadDailyWord(card, signal, media, learned);
     } }, "重试"));
     return;
   }
   if (signal?.aborted) return;
+  media.replaceChildren(el("div", { class: "dim small" }, "媒介词汇覆盖估算 · 按主题和词频加权，仅供参考"),
+    ...mediaCoverage(words, learned).map(({ name, pct }) =>
+      el("div", { class: "row small" }, name, el("span", { class: "ph-bar" },
+        el("i", { style: "width:" + pct + "%" })), pct + "%")));
   const w = wordOfTheDay(words);
   status.replaceWith(
     el("div", { class: "wbig jp" }, w.w),

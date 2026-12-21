@@ -173,11 +173,11 @@ const RENDERERS = {
         const ok = o === d.answer;
         b.classList.add(ok ? "right" : "wrong");
         if (!ok) [...opts.children].find((x) => x.textContent === d.answer)?.classList.add("right");
-        finishRow(card, d, done, { ok });
+        finishRow(card, d, done, { ok, why: d.why });
       });
       opts.append(b);
     }
-    card.append(el("div", { class: "dim small", style: "margin-top:8px" }, "选一个助词"), opts);
+    card.append(el("div", { class: "dim small", style: "margin-top:8px" }, d.instruction ?? "选一个助词"), opts);
   },
 
   // 中译日：自评

@@ -29,7 +29,7 @@ scenario("语法标题的括号说明在手册、课程索引和课文中均为�
   const titles = await page.evaluate(async () => {
     const { getJSON } = await import("/assets/core/resources.js");
     const [grammar, index, unit] = await Promise.all([
-      getJSON("/data/grammar.json"), getJSON("/data/index.json"), getJSON("/data/units/u001.json"),
+      getJSON("/data/grammar.json"), getJSON("/data/index.json"), getJSON("/data/units/u004.json"),
     ]);
     return [grammar.map(g => g.pattern), index.flatMap(u => u.g), unit.grammar.map(g => g.pattern)];
   });
@@ -90,7 +90,7 @@ scenario("手机语法手册按需展开，过滤、收藏与深链仍能打开�
   assert.equal(await page.locator(".acc-body").count(), 1);
 });
 
-scenario("课程地图只创建展开级别的卡片，折叠后再展开没有重复", async page => {
+scenario("课程地图只创建展开篇章的卡片，折叠后再展开没有重复", async page => {
   await page.route("https://**/*", r => r.abort());
   await page.goto("/#/units", { waitUntil: "domcontentloaded" });
   await page.locator(".phase-block.open .unit-card").first().waitFor();
@@ -201,7 +201,7 @@ scenario("断网导致 JSON 加载失败，恢复后可再次请求", async (pag
   assert.equal(await load(), "u000");
 });
 
-scenario("刚安装完就断网，主屏入口及六份基础数据都可用", async (page, context) => {
+scenario("刚安装完就断网，主屏入口及七份基础数据都可用", async (page, context) => {
   await page.evaluate(async () => {
     await navigator.serviceWorker.register("/sw.js");
     await navigator.serviceWorker.ready;
@@ -211,7 +211,7 @@ scenario("刚安装完就断网，主屏入口及六份基础数据都可用", a
   });
   await context.setOffline(true);
   const missing = await page.evaluate(async () => {
-    const names = ["index", "words-lite", "grammar", "phrases", "kana", "listening"];
+    const names = ["index", "words-lite", "grammar", "phrases", "kana", "listening", "curriculum-stages"];
     const failed = [];
     for (const name of names) {
       try { await (await fetch("/data/" + name + ".json")).json(); }
@@ -270,7 +270,7 @@ scenario("损坏的备份不能覆盖已复习的卡片", async (page) => {
   assert.deepEqual(results, []);
 });
 
-scenario("v1 备份保留复习状态、成绩、任务和打卡，导入后可继续评分", async (page) => {
+scenario("v2 备份保留复习状态、成绩、任务和打卡，导入后可继续评分", async (page) => {
   const result = await page.evaluate(async () => {
     const s = await import("/assets/srs.js");
     await s.ensureUnitCards("u001", ["c7ce54ee76", "b1fe000000"]);
@@ -389,6 +389,34 @@ scenario("复习评分写入失败后留在原卡，可以重新评分", async (
   }), 1);
 });
 
+scenario("首课看车站标识、遮住译文、按指示辨路", async page => {
+  await page.route("https://**/*", r => r.abort());
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/#/unit/u001", { waitUntil: "domcontentloaded" });
+  await page.locator(".station-sign").first().waitFor();
+  const directions = page.locator(".station-signs").first().locator(".direction");
+  const exercise = page.locator(".sign-challenge");
+  assert.deepEqual(await directions.allTextContents(), ["←", "→", "↑"]);
+  await exercise.getByText("对调两个箭头").click();
+  assert.deepEqual(await exercise.locator(".direction").allTextContents(), ["→", "←", "↑"]);
+  assert.deepEqual(await directions.allTextContents(), ["←", "→", "↑"]);
+  await exercise.locator("summary").click();
+  assert.match(await exercise.innerText(), /出口は左です/);
+  await exercise.getByText("还原指示牌").click();
+  assert.equal(await exercise.locator("summary").isVisible(), false);
+  assert.equal(await page.locator(".dialogue .dline").count(), 6);
+  assert.equal(await page.locator(".lesson-word").count(), 20);
+  assert.match(await page.locator(".dialogue").innerText(), /出口在右边/);
+  await page.getByText("遮住中文", { exact: true }).click();
+  assert.equal(await page.locator(".dialogue .zh:visible").count(), 0);
+  await page.getByText("显示中文", { exact: true }).click();
+  assert.equal(await page.locator(".dialogue .zh:visible").count(), 6);
+  await page.getByText("开始练习", { exact: true }).click();
+  await page.getByRole("button", { name: "出口 →", exact: true }).click();
+  assert.match(await page.locator(".ex-feedback.ok").innerText(), /箭头向右/);
+  assert.equal(await page.evaluate(() => document.body.scrollWidth), 320);
+});
+
 async function mobileLesson(page) {
   await page.setViewportSize({ width: 436, height: 789 });
   await page.addStyleTag({ url: "/assets/app.css" });
@@ -458,9 +486,16 @@ scenario("手机翻卡只播放一次单词录音，无录音用日语读音", a
 
 scenario("手机课程的词性和中文译文用简体，日语原文保持原样", async (page) => {
   await mobileLesson(page);
-  await page.evaluate(() => start([unit.drills[1]]));
+  await page.evaluate(async () => {
+    const { localizeData } = await import("/assets/chinese.js");
+    const sample = { sentences: [{ zh: "他是醫生嗎？" }], drills: [] };
+    window.translated = localizeData("data/units/u002.json", sample).sentences[0].zh;
+    const { words } = await (await fetch("data/units/u006.json")).json();
+    const { pos } = words.find(w => w.w === "ある");
+    start([{ type: "conjugate", prompt: "ある", reading: "ある", ask: "ます形", pos, answer: "あります" }]);
+  });
   assert.match(await page.locator(".ex-prompt").innerText(), /一类自动词.*辅助动词/);
-  assert.equal(await page.evaluate(() => unit.sentences[4].zh), "他是医生吗？");
+  assert.equal(await page.evaluate(() => window.translated), "他是医生吗？");
   assert.equal(await page.evaluate(async () => {
     const original = await (await fetch("data/units/u002.json")).json();
     return unit.sentences.every((s, i) => s.ja === original.sentences[i].ja);
@@ -471,9 +506,10 @@ scenario("手机配对逐行对齐、标记对应编号，重新分配不会重�
   await mobileLesson(page);
   await page.evaluate(() => start([unit.drills.find(d => d.type === "match")]));
   const grid = page.locator(".match-grid");
-  const left = grid.getByText("その", { exact: true });
-  const other = grid.getByText("あなた", { exact: true });
-  const right = grid.getByText("你", { exact: true });
+  const [[word], [otherWord, meaning]] = await page.evaluate(() => unit.drills.find(d => d.type === "match").pairs);
+  const left = grid.getByText(word, { exact: true });
+  const other = grid.getByText(otherWord, { exact: true });
+  const right = grid.getByText(meaning, { exact: true });
   await left.click();
   await right.click();
   assert.deepEqual(await grid.locator(".paired .pair-id").allTextContents(), ["1", "1"]);
@@ -504,10 +540,12 @@ scenario("手机配对逐行对齐、标记对应编号，重新分配不会重�
 scenario("手机中译日最后出题，上一题可改答且只按最终答案计分", async (page) => {
   await mobileLesson(page);
   await page.evaluate(() => start(unit.drills));
-  assert.equal(await page.evaluate(() => window.unit.drills[6].type), "zh2ja");
-  await page.evaluate(() => start([unit.drills[6], unit.drills[2]]));
-  assert.match(await page.locator(".badge").last().innerText(), /助词/);
-  const correct = await page.evaluate(() => unit.drills[2].answer);
+  const correct = await page.evaluate(() => {
+    const reply = unit.drills.find(d => d.typeLabel === "接一句");
+    start([unit.drills.find(d => d.type === "zh2ja"), reply]);
+    return reply.answer;
+  });
+  assert.match(await page.locator(".badge").last().innerText(), /接一句/);
   const options = page.locator(".opts button");
   const wrong = (await options.allTextContents()).find(x => x !== correct);
   await page.getByRole("button", { name: wrong, exact: true }).click();
@@ -568,4 +606,68 @@ scenario("离开阅读库时关闭词义浮窗", async page => {
   await page.evaluate(() => { location.hash = "#/about"; });
   await page.waitForSelector("#main h1");
   assert.equal(await page.locator(".gl-bubble").count(), 0);
+});
+
+scenario("V2 护照、双轨地图、篇章短语、巩固课与阅读库互通", async page => {
+  await page.route("https://**/*", r => r.abort());
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/#/", { waitUntil: "domcontentloaded" });
+  await page.locator(".passport .media-estimate .row").first().waitFor();
+  assert.equal(await page.locator(".map-row").count(), 9);
+  await page.locator(".passport a").first().click();
+  await page.locator(".exam-panel").first().waitFor();
+  assert.equal(await page.locator(".exam-panel").count(), 5);
+  await page.getByText("旅居能力线", { exact: true }).click();
+  await page.locator(".phase-head").first().waitFor();
+  assert.equal(await page.locator(".phase-head").count(), 9);
+  await page.evaluate(() => { location.hash = "#/units/c03"; });
+  await page.getByText("本篇随身短语包 · 挑选与点单", { exact: true }).click();
+  await page.locator(".phrase-row").first().waitFor();
+  assert.equal(await page.locator(".phrase-cat-block").count(), 3);
+  await page.locator('.unit-card[href="#/unit/u022"]').click();
+  await page.locator(".task-box").waitFor();
+  assert.match(await page.locator(".task-box").innerText(), /午餐/);
+  await page.locator(".phrase-pack summary").click();
+  await page.locator(".phrase-row").first().waitFor();
+  assert.equal(await page.evaluate(() => document.body.scrollWidth), 320);
+  await page.evaluate(() => { location.hash = "#/unit/u184"; });
+  await page.locator('.grammar-box a[href="#/unit/u183"]').waitFor();
+  await page.evaluate(() => { location.hash = "#/units/c14"; });
+  await page.locator('a[href="#/reading/c14"]').click();
+  await page.locator(".rd-card").first().waitFor();
+  assert.equal(await page.locator(".rd-card").count(), 26);
+});
+
+scenario("旧版同号记录不套用，已学词推算进度，补卡不覆盖原 FSRS 调度", async page => {
+  const result = await page.evaluate(async () => {
+    const s = await import("/assets/srs.js");
+    const index = await (await fetch("/data/index.json")).json();
+    const { wordIds } = index[22];
+    await s.ensureUnitCards("u040", wordIds);
+    for (const row of await s.allCards()) await s.rate(row, s.Rating.Good);
+    const { cards } = JSON.parse(await s.exportProgress());
+    await s.clearProgress();
+    const at = new Date().toISOString();
+    const old = [
+      { id: "u000", doneAt: at }, { id: "u022", doneAt: at }, { id: "v2:u022", doneAt: at },
+      { id: "progress:v2:u022", unitId: "u022", best: 95, lastScore: 95, passed: true, attempts: 1, at },
+      { id: "task:v2:u022", unitId: "u022", taskDone: true, at },
+      { id: "progress:u022", unitId: "u022", best: 90, lastScore: 90, passed: true, attempts: 1, at },
+      { id: "task:u022", unitId: "u022", taskDone: true, at },
+    ];
+    await s.importProgress(JSON.stringify({ version: 1, units: old, cards: cards.slice(1) }));
+    const partial = await s.courseSummary();
+    await s.importProgress(JSON.stringify({ version: 1, units: [], cards: [cards[0]] }));
+    const inferred = await s.progressForUnit("u022");
+    await s.clearProgress();
+    await s.importProgress(JSON.stringify({ version: 1, units: old, cards: cards.slice(1) }));
+    const { added } = await s.ensureUnitCards("u022", wordIds);
+    const saved = JSON.parse(await s.exportProgress());
+    const cardsKept = cards.slice(1).every(row =>
+      JSON.stringify(row) === JSON.stringify(saved.cards.find(c => c.id === row.id)));
+    return [partial.done.has("u000"), partial.prog.get("u022"), inferred, added, cardsKept,
+      old.every(row => saved.units.some(r => r.id === row.id)), (await s.progressForUnit("u022")).done];
+  });
+  assert.deepEqual(result, [true, { known: 19, inferred: false, done: false },
+    { known: 20, inferred: true, done: true }, 1, true, true, true]);
 });

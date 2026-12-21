@@ -2,7 +2,7 @@ import { preferences } from "../storage/preferences.js";
 import { toast } from "../core/dom.js";
 
 // ---------- 系统语音（TTS） ----------
-// 例句音频（VoicePeak 合成）只覆盖 687 / 12951 句，其余句子和五十音都靠系统日语语音。
+// 例句音频（VoicePeak 合成）只覆盖部分例句，其余句子和五十音都靠系统日语语音。
 // 系统没装 ja-JP 语音时 speechSynthesis 会静默不发声，所以必须明确告诉用户怎么装，
 // 不能让按钮点了像坏的一样。
 // iOS/Safari 注意：语音表异步加载，空表 ≠ 没装日语语音（见 voicesReady）；

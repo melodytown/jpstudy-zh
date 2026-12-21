@@ -1,9 +1,11 @@
+import { dialogueReader } from "./starter.mjs";
 import { buildSegmenter } from "./tokenize.mjs";
 
 const KANJI = /[一-鿿々〆]/;
 
 export function evaluateCurriculum(words, grammar, units) {
   const segment = buildSegmenter(words);
+  const dialogue = dialogueReader(words);
   const byId = new Map(words.map((w) => [w.id, w]));
 
   // 重建 tu（词 → 首次教学单元序号）
@@ -21,7 +23,7 @@ export function evaluateCurriculum(words, grammar, units) {
     for (const u of units) {
       for (const s of u.sentences) {
         sentences++;
-        const toks = segment(s.ja).filter((t) => t.kind === "word");
+        const toks = (s.src === "dialogue" ? dialogue : segment)(s.ja).filter((t) => t.kind === "word");
         for (const token of toks) lastSeen.set(token.id, u.index);
         const unknown = [...new Set(toks.filter((t) => (tu.get(t.id) ?? Infinity) > u.index).map((t) => `${t.w}@u${tu.get(t.id) ?? "?"}`))];
         if (unknown.length) {

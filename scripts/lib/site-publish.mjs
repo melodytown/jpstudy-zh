@@ -17,6 +17,7 @@ export function readSource(root) {
   const media = new Set(entries.filter(e => e.isFile() && e.name !== "manifest.json"
     && (!wanted || Object.hasOwn(wanted, e.name))).map(e => e.name));
   const source = {
+    stages: read("content/curriculum-stages.json").stages,
     words: read("data/words.json", deBold), units: read("data/units.json", deBold),
     grammar: read("data/grammar.json", deBold), grammarZh: read("content/grammar-zh.json"),
     examplesZh: read("content/grammar-examples-zh.json"), phrases: read("content/phrases.json"), media,

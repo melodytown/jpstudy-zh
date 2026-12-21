@@ -1,75 +1,103 @@
 import { preferences } from "./storage/preferences.js";
-// 课程页（路由视图）：phase 折叠块（按 N 级）+ 单元卡网格（大数字 + 几何图形 + 进度条）
-// 版式 1:1 对齐参考站 units 页
-
 import { el } from "./core/dom.js";
-import { getJSON } from "./core/resources.js";
-import { courseSummary } from "./domain/progress.js";
-const LEVEL_NAME = { N5: "N5 · 入门", N4: "N4 · 基础", N3: "N3 · 中级", N2: "N2 · 中上", N1: "N1 · 高级" };
+import { journey, examProgress, percent, stageName, lessonTitle } from "./domain/curriculum.js";
+import { phrasePack } from "./phrases.js";
+
 const SHAPES = ["circle", "square", "tri", "diamond"];
+const bar = pct => el("span", { class: "ph-bar" }, el("i", { style: "width:" + pct + "%" }));
 
 /** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
-export async function render(view, { signal } = {}) {
-  const [index, { done, prog }] = await Promise.all([
-    getJSON("data/index.json"), courseSummary(),
-  ]);
+export async function render(view, { id, signal, summary } = {}) {
+  const data = await journey(summary);
   if (signal?.aborted) return;
-  const next = index.find((u) => !done.has(u.id)) ?? index[0];
-
-  view.textContent = "";
-  view.append(
-    el("div", { class: "kicker" }, "コース · 课程"),
-    el("h1", { class: "page" }, "课程地图"),
-    el("div", { class: "dim", style: "margin-bottom:18px" },
-      `${index.length} 个单元 · N5 → N1 从易到难 · 未学完的下一课是 ${next.id}`),
+  const { groups, next, current, prog } = data;
+  const exam = id === "exam";
+  const target = groups.flatMap(s => s.chapters).find(c => c.id === id);
+  view.replaceChildren(
+    el("div", { class: "kicker" }, "旅居日本 · 九重境"),
+    el("div", { class: "row" }, el("h1", { class: "page" }, "课程地图"),
+      el("div", { class: "spacer" }),
+      el("a", { class: "btn", href: exam ? "#/units" : "#/units/exam" }, exam ? "旅居能力线" : "JLPT 考级透视")),
+    el("div", { class: "dim" }, "已完成 " + data.done.size + " / " + data.index.length + " 课　",
+      next ? el("a", { href: "#/unit/" + next.id }, "继续学习 " + next.id + " →") : "全程已完成"),
   );
-
-  for (const level of ["N5", "N4", "N3", "N2", "N1"]) {
-    const us = index.filter((u) => u.level === level);
-    if (!us.length) continue;
-    const finished = us.filter((u) => done.has(u.id)).length;
-    const passed = us.filter((u) => prog.get(u.id)?.passed).length;
-
-    // 折叠状态：默认展开「下一课」所在的级别，其余收起（localStorage 记住手动选择）
-    const open = preferences.levelOpen(level) ?? us.some((u) => u.id === next.id);
-
-    const block = el("div", { class: `phase-block${open ? " open" : ""}` });
-    const grid = el("div", { class: "unit-grid" });
-    function fillGrid() {
-      if (!grid.childElementCount) grid.append(...us.map(u => unitCard(u, prog.get(u.id))));
+  if (exam) {
+    view.append(el("p", { class: "dim small" }, "词汇按已复习的卡片计算，语法按手动完成的课程计算，练习达到 70% 计为达标。"));
+    for (const item of examProgress(data)) {
+      const { level, units, words, known, grammar, covered, passed } = item;
+      view.append(el("section", { class: "card exam-panel" }, el("h2", {}, level),
+        ...[["词汇", known, words], ["语法", covered, grammar], ["达标单元", passed, units.length]].map(([label, n, total]) =>
+          el("div", {}, label + " " + percent(n, total) + "%", bar(percent(n, total)),
+            el("small", { class: "dim" }, n + " / " + total))),
+        el("a", { href: "#/units/" + (units.find(u => !data.done.has(u.id)) ?? units[0]).chapterId }, "查看课程 →")));
     }
-    if (open) fillGrid();
-    const head = el("div", { class: "phase-head", onclick: () => {
-      const nowOpen = !block.classList.contains("open");
-      if (nowOpen) fillGrid();
-      block.classList.toggle("open", nowOpen);
-      preferences.setLevelOpen(level, nowOpen);
-    } },
-      el("div", { class: "ph-title" },
-        el("span", { class: "ph-name" }, LEVEL_NAME[level]),
-        el("span", { class: "dim small" }, `${finished}/${us.length} 课`)),
-      el("div", { class: "ph-bar" }, el("i", { style: `width:${Math.round((finished / us.length) * 100)}%` })),
-      passed ? el("span", { class: "badge ok" }, `达标 ${passed}`) : null,
-      el("span", { class: "ph-arrow" }, "▾"),
-    );
-    block.append(head, grid);
+    return;
+  }
+  view.append(el("p", { class: "dim small" }, "每幕的目标等级仅供参考。旧版已复习的词会计入新课，整课词汇都学过时标为推定完成。"));
+  for (const stage of groups) {
+    const selected = stage.chapters.find(c => c === target);
+    const open = target ? !!selected : preferences.levelOpen(stage.id) ?? stage === current;
+    const panel = el("div", { class: "stage-body" });
+    const head = el("button", { class: "phase-head", "aria-expanded": String(open) },
+      el("span", { class: "ph-title" },
+        el("span", { class: "ph-name" }, stageName(stage)),
+        el("span", { class: "dim small" }, stage.finished + "/" + stage.units.length + " 课")),
+      bar(stage.pct),
+      el("span", { class: "badge" }, "≈ " + stage.jlptMap.label + " · " + stage.jlptMap.cefr),
+      el("span", { class: "ph-arrow" }, "▾"));
+    const block = el("section", { class: "phase-block" }, head, panel);
+    function toggle(show) {
+      block.classList.toggle("open", show);
+      head.setAttribute("aria-expanded", String(show));
+      panel.hidden = !show;
+      if (!show || panel.childElementCount) return;
+      panel.append(el("div", { class: "stage-brief" }, el("b", {}, stage.tagline),
+        el("ul", {}, stage.canDo.map(t => el("li", {}, t)))));
+      for (const c of stage.chapters) {
+        const grid = el("div", { class: "unit-grid" });
+        const details = el("details", { class: "chapter" },
+          el("summary", {}, c.id.slice(1) + "　" + c.title,
+            el("span", { class: "badge" + (c.left ? "" : " ok") }, c.left ? c.finished + "/" + c.units.length : "✓ 完成")),
+          phrasePack(c),
+          el("a", { class: "btn", href: "#/reading/" + c.id }, "本篇阅读库 →"), grid);
+        const fill = () => {
+          if (details.open && !grid.childElementCount) grid.append(...c.units.map(u => unitCard(u, prog.get(u.id))));
+        };
+        details.addEventListener("toggle", fill);
+        details.open = c === (selected ?? stage.current);
+        fill();
+        panel.append(details);
+        if (c === target) requestAnimationFrame(() => {
+          if (details.isConnected) details.scrollIntoView({ block: "start" });
+        });
+      }
+    }
+    toggle(open);
+    head.addEventListener("click", () => {
+      toggle(panel.hidden);
+      preferences.setLevelOpen(stage.id, !panel.hidden);
+    });
     view.append(block);
   }
 }
 
 function unitCard(u, st) {
   const num = u.id.replace(/^u/, "");
-  const shape = SHAPES[u.index % SHAPES.length];
-  const pillPct = st?.done ? 100 : st?.best ?? 0;
+  const shape = SHAPES[u.n % SHAPES.length];
+  let status = "未开始";
+  if (st?.inferred) status = "推定完成";
+  else if (st?.done) status = "已完成";
+  else if (st?.attempts) status = (st.passed ? "达标 " : "") + st.best + "%";
+  else if (st?.known) status = `已学 ${st.known}/${u.wc} 词`;
+  const pillPct = st?.done ? 100 : st?.best ?? percent(st?.known ?? 0, u.wc);
   return el("a", { class: "unit-card", href: `#/unit/${u.id}` },
     el("div", { class: "unit-num" }, num),
     el("div", { class: st?.done ? "unit-shape done" : `unit-shape ${shape}` }, st?.done ? "✓" : null),
-    el("div", { class: "uc-title jp" }, (u.g.join(" / ") || "词汇课").slice(0, 34)),
-    el("div", { class: "dim small" }, u.first ? `${u.first}…` : ""),
+    el("div", { class: "uc-title jp" }, lessonTitle(u)),
+    el("div", { class: "dim small" }, u.keyLine ?? (u.g.length ? u.first : "场景巩固")),
     el("div", { class: "uc-foot" },
       el("div", { class: "progress-pill" }, el("i", { style: `width:${pillPct}%` })),
-      el("span", { class: "dim small" },
-        st?.done ? "已完成" : st?.passed ? `达标 ${st.best}%` : st?.attempts ? `${st.best}%` : "未开始"),
+      el("span", { class: "dim small" }, status),
     ),
   );
 }

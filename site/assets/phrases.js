@@ -25,27 +25,7 @@ export async function render(view, { signal } = {}) {
   );
 
   const host = view.querySelector("#phrase-list");
-  for (const cat of phraseCats) {
-    const rows = el("div", { class: "phrase-cat" });
-    for (const it of cat.items) {
-      rows.append(el("div", {
-        class: "phrase-row",
-        "data-search": `${it.ja} ${it.zh} ${it.note ?? ""}`.toLowerCase(),
-      },
-        el("div", { style: "flex:1;min-width:0" },
-          el("div", { class: "de jp" }, it.furigana ? el("span", { html: furiganaToRuby(it.furigana) }) : it.ja),
-          el("div", { class: "zh" }, it.zh,
-            it.note ? el("span", { class: "note" }, it.note) : null)),
-        el("div", { class: "tools" },
-          el("button", { class: "play", onclick: () => speak(it.ja) }, "🗣"),
-          slowButton(it.ja)),
-      ));
-    }
-    host.append(el("div", { class: "phrase-cat-block" },
-      el("h2", {}, cat.title, el("span", { class: "de dim small" }, "　",
-        cat.furigana ? el("span", { html: furiganaToRuby(cat.furigana) }) : cat.ja)),
-      rows));
-  }
+  host.append(...phraseCats.map(phraseGroup));
 
   function applyFilter(q) {
     q = q.trim().toLowerCase();
@@ -61,4 +41,43 @@ export async function render(view, { signal } = {}) {
       block.style.display = shown ? "" : "none";
     }
   }
+}
+
+function phraseGroup(cat) {
+  const rows = el("div", { class: "phrase-cat" });
+  for (const it of cat.items) {
+    rows.append(el("div", {
+      class: "phrase-row",
+      "data-search": `${it.ja} ${it.zh} ${it.note ?? ""}`.toLowerCase(),
+    },
+      el("div", { style: "flex:1;min-width:0" },
+        el("div", { class: "de jp" }, it.furigana ? el("span", { html: furiganaToRuby(it.furigana) }) : it.ja),
+        el("div", { class: "zh" }, it.zh,
+          it.note ? el("span", { class: "note" }, it.note) : null)),
+      el("div", { class: "tools" },
+        el("button", { class: "play", onclick: () => speak(it.ja) }, "🗣"),
+        slowButton(it.ja)),
+    ));
+  }
+  return el("div", { class: "phrase-cat-block" },
+    el("h2", {}, cat.title, el("span", { class: "de dim small" }, "　",
+      cat.furigana ? el("span", { html: furiganaToRuby(cat.furigana) }) : cat.ja)),
+    rows);
+}
+
+export function phrasePack(chapter) {
+  const content = el("div");
+  const pack = el("details", { class: "phrase-pack" },
+    el("summary", {}, "本篇随身短语包 · " + chapter.scene), content);
+  pack.addEventListener("toggle", async () => {
+    if (!pack.open || content.childElementCount) return;
+    content.textContent = "正在加载…";
+    try {
+      const { phraseCats } = await getJSON("data/phrases.json");
+      content.replaceChildren(...phraseCats.filter(c => chapter.phraseCatIds.includes(c.id)).map(phraseGroup));
+    } catch {
+      content.textContent = "加载失败，收起后再打开可重试。";
+    }
+  });
+  return pack;
 }

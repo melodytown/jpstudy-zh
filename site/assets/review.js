@@ -13,11 +13,11 @@ import { preview, Rating, RATING_LABEL } from "./domain/review/scheduler.js";
 const RATINGS = [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy];
 
 // 同一单元的卡片共用 getJSON 的请求，各自更新仍在页面中的例句槽位。
-async function loadExample(row, slot) {
+async function loadExample(word, slot) {
   try {
-    const unit = row.unitId ? await getJSON(`data/units/${row.unitId}.json`) : null;
+    const unit = word.u ? await getJSON(`data/units/${word.u}.json`) : null;
     if (!slot.isConnected) return;
-    const ex = unit?.words.find(w => w.id === row.id)?.ex?.[0];
+    const ex = unit?.words.find(w => w.id === word.i)?.ex?.[0];
     if (!ex) { slot.textContent = "这张卡没有例句语境"; return; }
     slot.replaceChildren(
       el("div", { class: "fc-ex jp" }, rubyFrag(ex.ruby)),
@@ -172,7 +172,7 @@ export async function render(view, { signal, updateDue, summary } = {}) {
       row, playWord: () => playWord(w), revealed: false,
       els: { card, flipBtn, gradeBox },
     };
-    loadExample(row, back.querySelector(".fc-ex-slot"));
+    loadExample(w, back.querySelector(".fc-ex-slot"));
   }
 
   async function submit(rating) {

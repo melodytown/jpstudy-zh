@@ -6,10 +6,10 @@ import { PASS_SCORE } from "../domain/exercise.js";
 export async function exportProgress() {
   const [cards, units] = await idbTransaction(["cards", "units"], "readonly",
     (tx) => Promise.all([tx.all("cards"), tx.all("units")]));
-  return JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), units, cards }, null, 1);
+  return JSON.stringify({ version: 2, exportedAt: new Date().toISOString(), units, cards }, null, 1);
 }
 
-// v1 只包含 cards 和 units。整份备份验证完成后才开启写事务。
+// v2 保留旧版记录，仍然只包含 cards 和 units。整份备份验证完成后才开启写事务。
 function validTime(value) {
   return typeof value === "string" && Number.isFinite(Date.parse(value))
     && new Date(value).toISOString() === value;
@@ -33,15 +33,15 @@ function validCard(row) {
 
 function validProgress(row) {
   if (typeof row?.id !== "string") return false;
-  if (validUnit(row.id)) return validTime(row.doneAt);
+  if (/^(?:(?:v2|dialogue):)?u\d{3,}$/.test(row.id)) return validTime(row.doneAt);
   if (!validTime(row.at) || row.doneAt != null) return false;
   if (row.id.startsWith(CHECKIN_PREFIX)) {
     const date = row.id.slice(CHECKIN_PREFIX.length);
     return validTime(date + "T00:00:00.000Z") && typeof row.auto === "boolean";
   }
   if (!validUnit(row.unitId)) return false;
-  if (row.id === taskKey(row.unitId)) return typeof row.taskDone === "boolean";
-  return row.id === progressKey(row.unitId) && count(row.attempts) && row.attempts > 0
+  if (row.id === taskKey(row.unitId) || row.id === "task:" + row.unitId || row.id === "task:v2:" + row.unitId) return typeof row.taskDone === "boolean";
+  return (row.id === progressKey(row.unitId) || row.id === "progress:" + row.unitId || row.id === "progress:v2:" + row.unitId) && count(row.attempts) && row.attempts > 0
     && score(row.lastScore) && score(row.best) && row.best >= row.lastScore
     && row.passed === (row.best >= PASS_SCORE);
 }
@@ -58,7 +58,7 @@ function validateRows(rows, label, valid) {
 
 export async function importProgress(text) {
   const data = JSON.parse(text);
-  if (data?.version !== 1) throw new Error("不支持此备份版本，请选择 jpstudy 导出的 v1 进度文件");
+  if (![1, 2].includes(data?.version)) throw new Error("不支持此备份版本，请选择 jpstudy 导出的 v1 或 v2 进度文件");
   validateRows(data.cards, "卡片", validCard);
   validateRows(data.units, "学习记录", validProgress);
   await idbTransaction(["cards", "units"], "readwrite", (tx) => {
