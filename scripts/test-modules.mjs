@@ -57,6 +57,10 @@ test("偏好设置使用原来的键，损坏的 JSON 不会阻止加载", async
     assert.equal(items.get("kanaDay"), "3");
     preferences.setLevelOpen("N5", false);
     assert.equal(items.get("phaseOpen:N5"), "0");
+    assert.equal(preferences.goalRoute(), "all");
+    preferences.setGoalRoute("travel");
+    assert.equal(items.get("goalRoute"), "travel");
+    assert.equal(preferences.goalRoute(), "travel");
   } finally {
     delete globalThis.localStorage;
   }

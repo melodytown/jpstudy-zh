@@ -29,6 +29,7 @@ const doneKey = id => id === "u000" ? id :
   (Number(id.slice(1)) <= 41 ? "dialogue:" : "v2:") + id;
 export const progressKey = unitId => "progress:" + doneKey(unitId);
 export const taskKey = unitId => "task:" + doneKey(unitId);
+export const challengeKey = chapterId => "challenge:" + chapterId;
 
 /** @param {string} unitId @param {number} pct */
 export async function saveScore(unitId, pct) {
@@ -47,6 +48,32 @@ export async function saveScore(unitId, pct) {
 
 export async function markTask(unitId, done = true) {
   await idbPut("units", { id: taskKey(unitId), unitId, taskDone: done, at: new Date().toISOString() });
+}
+
+/** @param {string} chapterId @param {number} pct */
+export async function saveChallengeScore(chapterId, pct) {
+  return idbTransaction("units", "readwrite", async (tx) => {
+    const now = new Date();
+    const id = challengeKey(chapterId);
+    const prev = (await tx.get("units", id)) ?? { id, chapterId };
+    const wasPassed = !!prev.passed;
+    prev.attempts = (prev.attempts ?? 0) + 1;
+    prev.lastScore = pct;
+    prev.best = Math.max(prev.best ?? 0, pct);
+    prev.passed = !!(wasPassed || pct >= PASS_SCORE);
+    prev.at = now.toISOString();
+    const newlyStamped = prev.passed && !wasPassed;
+    if (prev.passed && !prev.stampedAt) prev.stampedAt = prev.at;
+    tx.put("units", prev);
+    const checkedIn = prev.passed ? (await checkin(tx, true, now)).created : false;
+    return { ...prev, newlyStamped, checkedIn };
+  });
+}
+
+/** @param {string} chapterId */
+export async function challengeForChapter(chapterId) {
+  const row = await idbTransaction("units", "readonly", tx => tx.get("units", challengeKey(chapterId)));
+  return row ?? null;
 }
 
 /** 单元进度表：id → { done, best, attempts, lastScore, passed, taskDone } */
@@ -70,13 +97,14 @@ export async function courseSummary(summary) {
     getJSON("data/index.json"), idbAll("units"), summary ?? cardSummary(),
   ]);
   const prog = progressFrom(rows);
+  const challenges = challengesFrom(rows);
   const done = new Set();
   for (const u of index) {
     const state = withCoverage(prog.get(u.id) ?? {}, u, cards.learned);
     if (state.done) done.add(u.id);
     if (state.known || state.done || prog.has(u.id)) prog.set(u.id, state);
   }
-  return { index, done, prog, ci: summarizeCheckins(rows), ...cards };
+  return { index, done, prog, challenges, ci: summarizeCheckins(rows), ...cards };
 }
 
 // 详情只查询本课三条记录，与导航共用本次的卡片统计。
@@ -88,6 +116,19 @@ export async function progressForUnit(id, summary) {
   ]);
   const record = progressFrom(rows.filter(Boolean)).get(id) ?? {};
   return withCoverage(record, index.find(u => u.id === id), cards.learned);
+}
+
+function challengesFrom(rows) {
+  const map = new Map();
+  for (const r of rows) {
+    if (r.chapterId && r.id === challengeKey(r.chapterId)) {
+      map.set(r.chapterId, {
+        attempts: r.attempts, lastScore: r.lastScore, best: r.best,
+        passed: !!r.passed, stampedAt: r.stampedAt ?? null,
+      });
+    }
+  }
+  return map;
 }
 
 function progressFrom(rows) {

@@ -39,6 +39,13 @@ function validProgress(row) {
     const date = row.id.slice(CHECKIN_PREFIX.length);
     return validTime(date + "T00:00:00.000Z") && typeof row.auto === "boolean";
   }
+  if (/^challenge:c\d{2}$/.test(row.id)) {
+    const cid = row.id.slice("challenge:".length);
+    return row.chapterId === cid && count(row.attempts) && row.attempts > 0
+      && score(row.lastScore) && score(row.best) && row.best >= row.lastScore
+      && row.passed === (row.best >= PASS_SCORE)
+      && (row.passed ? validTime(row.stampedAt) : row.stampedAt == null);
+  }
   if (!validUnit(row.unitId)) return false;
   if (row.id === taskKey(row.unitId) || row.id === "task:" + row.unitId || row.id === "task:v2:" + row.unitId) return typeof row.taskDone === "boolean";
   return (row.id === progressKey(row.unitId) || row.id === "progress:" + row.unitId || row.id === "progress:v2:" + row.unitId) && count(row.attempts) && row.attempts > 0

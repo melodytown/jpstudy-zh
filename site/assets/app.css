@@ -1064,3 +1064,80 @@ label.inline select { flex: 1 1 200px; min-width: 0; max-width: 100%; }
   .dialogue .dline { grid-template-columns: 22px 1fr; padding: 10px 8px; gap: 6px; }
   .lesson-words { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* 御朱印通关挑战 + 首页集章册 + 目标路线高亮 */
+.goshuin-wall { border-top: 1px dashed var(--line2); padding-top: 10px; display: grid; gap: 8px; }
+.goshuin-grid { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 5px; }
+.goshuin-chip {
+  display: flex; align-items: center; justify-content: center; aspect-ratio: 1;
+  border-radius: 6px; border: 1.5px dashed var(--line2); color: var(--muted);
+  background: var(--panel2); font-size: .88rem; font-weight: 700; text-decoration: none;
+  transition: transform .15s, border-color .15s, color .15s;
+}
+.goshuin-chip:hover { border-color: var(--bad); color: var(--bad); transform: translateY(-1px); text-decoration: none; }
+.goshuin-chip.lit {
+  border-style: double; border-width: 2.5px; border-color: var(--bad); color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 10%, var(--panel)); transform: rotate(-3deg);
+}
+.goshuin-badge { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); background: color-mix(in srgb, var(--bad) 8%, var(--panel)); }
+
+.goshuin-seal {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+  border: 2.5px dashed var(--line2); border-radius: 10px; color: var(--muted);
+  background: var(--panel2); font-weight: 700; line-height: 1; flex-shrink: 0;
+}
+.goshuin-seal.big { width: 78px; height: 78px; gap: 4px; }
+.goshuin-seal.big .goshuin-char { font-size: 2rem; }
+.goshuin-seal.big .goshuin-sub { font-size: .72rem; letter-spacing: .12em; opacity: .75; }
+.goshuin-seal.mini { width: 42px; height: 42px; font-size: 1.2rem; border-radius: 8px; }
+.goshuin-seal.lit {
+  border-style: double; border-width: 4px; border-color: var(--bad); color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 10%, var(--panel)); transform: rotate(-5deg);
+}
+.goshuin-seal.pop { animation: stamp-pop .32s ease-out; }
+@keyframes stamp-pop {
+  0% { transform: scale(1.35) rotate(-10deg); opacity: .5; }
+  100% { transform: scale(1) rotate(-5deg); opacity: 1; }
+}
+
+.chapter-challenge {
+  display: flex; align-items: center; gap: 14px; margin: 0 22px 20px; padding: 14px 16px;
+  border: 1.5px dashed var(--line2); border-radius: 12px; background: var(--panel2);
+}
+.chapter-challenge.lit {
+  border-style: solid; border-color: color-mix(in srgb, var(--bad) 38%, var(--line));
+  background: color-mix(in srgb, var(--bad) 5%, var(--panel));
+}
+.chapter-challenge .cc-body { flex: 1; min-width: 0; }
+.challenge-hero { display: flex; align-items: center; gap: 18px; }
+.challenge-meta { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.goshuin-win {
+  border-color: color-mix(in srgb, var(--bad) 45%, var(--line));
+  background: color-mix(in srgb, var(--bad) 7%, var(--panel));
+  margin-bottom: 14px;
+}
+
+.goal-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+.goal-banner {
+  border-left: 4px solid var(--ok); padding: 14px 18px; margin-bottom: 14px;
+  background: color-mix(in srgb, var(--ok) 7%, var(--panel));
+}
+.goal-banner .ph-bar { display: block; margin-top: 8px; }
+.goal-pill {
+  display: inline-block; padding: 6px 10px; border-radius: 8px;
+  background: color-mix(in srgb, var(--ok) 11%, var(--panel2)); color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--ok) 35%, var(--line));
+}
+.phase-block.in-goal { border-left: 4px solid var(--ok); }
+.phase-block.goal-target { border-color: var(--ok); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ok) 30%, transparent), var(--shadow); }
+.phase-block.beyond-goal { opacity: .62; }
+.phase-block.beyond-goal:hover, .phase-block.beyond-goal.open { opacity: 1; }
+.map-card .map-row.goal-target .ml { color: var(--ok); font-weight: 700; }
+.map-card .map-row.beyond-goal { opacity: .58; }
+
+@media (max-width: 650px) {
+  .goshuin-grid { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+  .chapter-challenge { flex-wrap: wrap; margin: 0 10px 14px; padding: 12px; }
+  .chapter-challenge .btn { width: 100%; text-align: center; }
+  .challenge-hero { align-items: flex-start; }
+}

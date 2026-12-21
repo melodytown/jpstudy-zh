@@ -171,7 +171,7 @@ test("V2 发行数据覆盖九幕、26 篇与全词表，语法按配额匀散�
     assert.equal(u.chapterId, chapter.id);
     const unit = read("units/" + u.id);
     if (!n) assert.equal(u.scene, chapter.scene);
-    else if (u.level === "N5") {
+    else if (u.level === "N5" || unit.lesson) {
       const { lesson, words, sentences, drills } = unit;
       assert.equal(u.scene, lesson.title);
       if (lesson.signs) assert.ok(lesson.caption && lesson.signs.every(row => row.length === 4 && row.every(Boolean)));
@@ -182,7 +182,8 @@ test("V2 发行数据覆盖九幕、26 篇与全词表，语法按配额匀散�
       assert.ok(dialogue.every(s => s.src === "dialogue" && s.zh && s.ruby.map(r => r[0]).join("") === s.ja));
       if (n <= 10) assert.equal(sentences.length, lesson.turns);
       const core = words.filter(w => w.inDialogue);
-      assert.ok(core.length >= 2 && core.every(w => dialogue.some(s => s.ja === w.ex[0].ja)), u.id);
+      if (u.level === "N5") assert.ok(core.length >= 2 && core.every(w => dialogue.some(s => s.ja === w.ex[0].ja)), u.id);
+      else assert.ok(core.every(w => dialogue.some(s => s.ja === w.ex[0].ja)), u.id);
       assert.equal(drills[0].prompt, lesson.checks[0].prompt);
       assert.equal(drills.filter(d => d.type === "listen").length, 2);
       assert.ok(!drills.some(d => d.type === "conjugate"));
@@ -199,13 +200,13 @@ test("V2 发行数据覆盖九幕、26 篇与全词表，语法按配额匀散�
         assert.deepEqual(unit.grammar.map(g => g.id), ["wa", "desu", "ka-question"]);
         assert.deepEqual(words.map(w => w.w).slice(0, 5), ["出口", "駅", "地下鉄", "トイレ", "バス停"]);
       }
+      if (u.id === "u045") {
+        assert.match(lesson.task, /旅伴/);
+        assert.match(dialogue[0].ja, /ホテル/);
+      }
     } else {
       assert.equal(u.scene, unit.focus.title);
       if (u.level === "N4") assert.ok(unit.focus.task && unit.focus.task.length > 10, u.id);
-      if (u.id === "u045") {
-        assert.match(unit.focus.task, /旅伴/);
-        assert.match(unit.focus.ja, /ホテル/);
-      }
       assert.equal(u.keyLine, unit.focus.ja);
       assert.equal(unit.focus.review, !u.g.length);
       assert.equal(unit.drills[0].prompt, unit.focus.ja);
@@ -256,4 +257,33 @@ test("能力护照处理跳课和全程完成，推定进度不计入语法或�
     ["u002", { done: true, passed: true, known: 1 }]]);
   const [n5] = examProgress({ index, prog });
   assert.deepEqual([n5.known, n5.covered, n5.passed, n5.grammar], [21, 2, 1, 81]);
+});
+
+test("26 篇御朱印通关挑战覆盖全篇章且题组规范，目标路线统计准确", async () => {
+  const { milestones, goalSummary } = await import("../site/assets/domain/curriculum.js");
+  const read = file => JSON.parse(fs.readFileSync(new URL("../site/data/" + file + ".json", import.meta.url)));
+  const { stages } = read("curriculum-stages");
+  const challenges = read("challenges");
+  const index = read("index");
+  assert.equal(challenges.length, 26);
+  assert.equal(new Set(challenges.map(c => c.stamp)).size, 26);
+  for (const ch of challenges) {
+    assert.ok(ch.drills.length >= 6 && ch.drills.length <= 8, ch.chapterId);
+    for (const d of ch.drills) {
+      if (d.options) {
+        assert.ok(d.options.includes(d.answer) && d.options.length >= 2, ch.chapterId);
+        assert.equal(new Set(d.options).size, d.options.length, ch.chapterId);
+      }
+    }
+  }
+  const done = new Set(index.slice(0, 10).map(u => u.id));
+  const passed = new Map([["c01", { passed: true, best: 88, attempts: 1, lastScore: 88, stampedAt: "2026-12-21T00:00:00.000Z" }]]);
+  const { groups, stampedTotal } = milestones(stages, { index, done, challenges: passed });
+  assert.equal(stampedTotal, 1);
+  const travel = goalSummary(groups, "travel");
+  assert.equal(travel.endStage.id, "s2");
+  assert.equal(travel.total, 42);
+  assert.equal(travel.finished, 10);
+  assert.equal(travel.stamped, 1);
+  assert.equal(travel.totalStamps, 4);
 });

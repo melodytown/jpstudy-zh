@@ -1,4 +1,4 @@
-import { expressionPractice, dialogueDrills } from "./lesson-practice.mjs";
+import { expressionPractice, dialogueDrills, buildChapterChallenges } from "./lesson-practice.mjs";
 import { chapterMap, wordTopics } from "./curriculum.mjs";
 import { buildKana, buildKanaUnit } from "./kana.mjs";
 import { completeRuby as fixRuby } from "./furigana.mjs";
@@ -41,6 +41,7 @@ export function buildSiteData(source) {
   const grammarList = [];   // 语法手册（去重，按课程首次出现顺序）
   const gSeen = new Set();
   const listeningItems = []; // 听力库（每单元 2 题选择 + 2 题听写）
+  const unitMap = new Map();
   let drillsTotal = 0;
 
   let lastGrammar;
@@ -88,6 +89,7 @@ export function buildSiteData(source) {
       }
     }
     files.set(`units/${u.id}.json`, unitData);
+    unitMap.set(u.id, unitData);
     drillsTotal += unitData.drills.length;
 
     for (const g of unitData.grammar) {
@@ -129,12 +131,15 @@ export function buildSiteData(source) {
   files.set("grammar.json", grammarList);
   files.set("listening.json", listeningItems);
   if (phrases) files.set("phrases.json", phrases);
+  const challenges = chapters ? buildChapterChallenges(source.stages, unitMap, phrases) : [];
+  if (chapters) files.set("challenges.json", challenges);
 
   const report = {
     grammarWithZh: grammarList.length, kana: kana.length, units: index.length,
     drillsTotal, grammar: grammarList.length, listening: listeningItems.length,
     examplesWithZh: grammarList.reduce((sum, g) => sum + g.examples.length, 0),
     phrases: phrases?.phraseCats.length ?? 0,
+    challenges: challenges.length,
   };
   return { files, report };
 }

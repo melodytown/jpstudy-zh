@@ -1,7 +1,8 @@
+import { preferences } from "./storage/preferences.js";
 import { el, toast } from "./core/dom.js";
 import { getJSON } from "./core/resources.js";
 import { wordButton, slowButton } from "./components/audio-button.js";
-import { journey, lessonTitle, stageName, mediaCoverage, percent } from "./domain/curriculum.js";
+import { journey, goalSummary, lessonTitle, stageName, mediaCoverage, percent } from "./domain/curriculum.js";
 import { reviewCount } from "./domain/review/queue.js";
 import { checkinToday, checkinState } from "./domain/checkin.js";
 import { backupButtons } from "./components/progress-backup.js";
@@ -17,7 +18,7 @@ function wordOfTheDay(words) {
 
 /** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
 export async function render(view, { signal, summary } = {}) {
-  const { index, done, ci, stats: st, groups, current, next, learned } = await journey(summary);
+  const { index, done, ci, stats: st, groups, current, next, learned, stampedTotal } = await journey(summary);
   if (signal?.aborted) return;
   view.textContent = "";
   view.classList.add("home-view"); // 首页铺满视口，三模块放大
@@ -50,6 +51,23 @@ export async function render(view, { signal, summary } = {}) {
   const level = current.jlptMap.primary;
   const levelUnits = index.filter(u => u.level === level);
   const levelPct = percent(levelUnits.filter(u => done.has(u.id)).length, levelUnits.length);
+  const goalId = preferences.goalRoute();
+  const goal = goalId !== "all" ? goalSummary(groups, goalId) : null;
+  const nextChallenge = chapters.find(ch => !ch.stamped) ?? chapters[0];
+  const stampWall = el("div", { class: "goshuin-wall" },
+    el("div", { class: "row" },
+      el("span", { class: "dim small" }, `御朱印集章册 · 已点亮 ${stampedTotal}/${chapters.length} 枚`),
+      el("div", { class: "spacer" }),
+      el("a", { class: "small", href: "#/challenge/" + nextChallenge.id },
+        stampedTotal < chapters.length ? `挑战「${nextChallenge.stamp}」→` : "全部已点亮 ✓"),
+    ),
+    el("div", { class: "goshuin-grid" }, chapters.map(ch =>
+      el("a", {
+        class: `goshuin-chip jp${ch.stamped ? " lit" : ""}`,
+        href: "#/challenge/" + ch.id,
+        title: `${ch.id.slice(1)} ${ch.title}（${ch.stamped ? `已点亮 ${ch.challenge.best}%` : "点击参加御朱印挑战"}）`,
+      }, ch.stamp))),
+  );
   const passport = el("section", { class: "card passport" },
     el("div", { class: "row" }, el("div", { class: "kicker" }, "我的日语能力护照 · パスポート"),
       el("div", { class: "spacer" }), el("a", { href: "#/units/exam" }, "考级透视 →")),
@@ -58,17 +76,22 @@ export async function render(view, { signal, summary } = {}) {
         el("div", { class: "dim small" }, current.ja + " · 已学 " + learned.size + " 词"))),
     el("div", { class: "ph-bar" }, el("i", { style: "width:" + current.pct + "%" })),
     el("div", {}, current.tagline),
+    goal ? el("a", { class: "goal-pill small", href: "#/units" },
+      `当前目标：${goal.route.label}（终点 ${stageName(goal.endStage)}）· ${goal.pct}%（${goal.finished}/${goal.total} 课）`) : null,
     el("div", { class: "dim small" }, "本幕目标 ≈ JLPT " + current.jlptMap.label),
     el("div", { class: "small" }, level + " 课程进度 " + levelPct + "% · " + current.finished + "/" + current.units.length + " 课（本幕）"),
     el("a", { href: "#/units/" + c.id }, "已完成 " + chapters.filter(ch => !ch.left).length + "/" + chapters.length
       + " 篇" + (c.left ? " · 「" + c.scene + "」还差 " + c.left + " 课 →" : " · 回顾终章 →")),
+    stampWall,
     media);
   view.append(el("div", { class: "hero-row" }, passport, wort));
 
   const map = el("section", { class: "map-card card" }, el("div", { class: "kicker" }, "九幕课程地图 · コースマップ"));
   for (const s of groups) {
-    map.append(el("a", { class: "map-row", href: "#/units/" + s.current.id },
-      el("span", { class: "ml" }, stageName(s)),
+    const isTarget = goal && s.order === goal.route.endStage;
+    const beyond = goal && s.order > goal.route.endStage;
+    map.append(el("a", { class: `map-row${isTarget ? " goal-target" : beyond ? " beyond-goal" : ""}`, href: "#/units/" + s.current.id },
+      el("span", { class: "ml" }, stageName(s), isTarget ? el("span", { class: "badge ok", style: "margin-left:6px" }, "终点") : null),
       el("span", { class: "mbar" }, el("i", { style: "width:" + s.pct + "%" })),
       el("span", { class: "mc" }, s.finished + "/" + s.units.length),
       el("span", { class: "badge" }, "≈ " + s.jlptMap.primary)));
@@ -143,7 +166,7 @@ function stampCard(ci) {
     ),
     el("div", { class: "sc-right" },
       btn,
-      el("div", { class: "dim small" }, ci.today ? "今天也在坚持，真棒" : "完成一课自动盖章，也可手动打卡"),
+      el("div", { class: "dim small" }, ci.today ? "今天也在坚持，真棒" : "完成一课或通关篇章御朱印自动盖章，也可手动打卡"),
     ),
   );
   if (!ci.today) btn.addEventListener("click", async () => {

@@ -9,8 +9,8 @@
 //   Google Fonts                     stale-while-revalidate —— 离线自动回退系统字体（站点本来就有兜底）
 //
 // 注意：不缓存 site/data 之外的任何动态内容；学习进度在 IndexedDB，与 SW 无关。
-const SHELL = "jpstudy-shell-v14";
-const DATA = "jpstudy-data-v3";
+const SHELL = "jpstudy-shell-v15";
+const DATA = "jpstudy-data-v4";
 const MEDIA = "jpstudy-media-v1";
 const FONTS = "jpstudy-fonts-v1";
 const CURRENT = [SHELL, DATA, MEDIA, FONTS];
@@ -50,6 +50,7 @@ const SHELL_FILES = [
   "assets/pronounce.js",
   "assets/fav.js",
   "assets/about.js",
+  "assets/challenge.js",
   "assets/exercises.js",
   "assets/favorites.js",
   "assets/grammar.js",
@@ -71,6 +72,7 @@ const SHELL_FILES = [
 const DATA_FILES = [
   "data/index.json",
   "data/curriculum-stages.json",
+  "data/challenges.json",
   "data/words-lite.json",
   "data/grammar.json",
   "data/phrases.json",

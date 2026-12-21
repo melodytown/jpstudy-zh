@@ -210,9 +210,10 @@ function starterVocabulary(unit) {
   }
   const core = unit.words.filter(w => w.inDialogue);
   const extra = unit.words.filter(w => !core.includes(w));
+  if (!core.length) return [wordGroup("本课新词", unit.words)];
   return [wordGroup("对话里的新词", core),
-    el("details", { class: "lesson-extra" }, el("summary", {}, "展开本课其他新词"),
-      wordGroup("拓展词汇", extra))];
+    extra.length ? el("details", { class: "lesson-extra" }, el("summary", {}, "展开本课其他新词"),
+      wordGroup("拓展词汇", extra)) : null].filter(Boolean);
 }
 
 function dialogueBox(lines, roles = false) {

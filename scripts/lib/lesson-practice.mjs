@@ -72,3 +72,130 @@ export function dialogueDrills(unit, words) {
   }
   return drills;
 }
+
+function pickSpread(items, count, seed) {
+  if (items.length <= count) return items.slice();
+  const rotated = shuffleWith(seed, items);
+  const step = rotated.length / count;
+  return Array.from({ length: count }, (_, i) => rotated[Math.floor(i * step)]);
+}
+
+function drillKey(d) {
+  return d.type + ":" + (d.prompt ?? d.text ?? d.ja ?? JSON.stringify(d.pairs ?? ""));
+}
+
+// 为全部 26 个篇章生成 6–8 题情景综合验收（御朱印通关挑战），完全确定性。
+export function buildChapterChallenges(stages, unitMap, phrases) {
+  const allCats = phrases?.phraseCats ?? [];
+  const allCleanPhrases = allCats.flatMap(c => c.items ?? [])
+    .filter(it => it.ja && it.zh && !/[_…]{2,}/.test(it.ja));
+
+  const challenges = [];
+  for (const stage of stages) {
+    for (const chapter of stage.chapters) {
+      const seed = hashSeed("challenge:" + chapter.id);
+      const start = Number(chapter.unitRange[0].slice(1));
+      const end = Number(chapter.unitRange[1].slice(1));
+      const units = [];
+      for (let n = start; n <= end; n++) {
+        if (n === 0) continue;
+        const u = unitMap.get("u" + String(n).padStart(3, "0"));
+        if (u) units.push(u);
+      }
+
+      const used = new Set();
+      const drills = [];
+      const add = (d) => {
+        if (!d || drills.length >= 8) return false;
+        const k = drillKey(d);
+        if (used.has(k)) return false;
+        used.add(k);
+        drills.push(d);
+        return true;
+      };
+
+      // 1) 2 题情境/语境判断（跨单元均匀抽样）
+      const contextPool = units.flatMap(u =>
+        (u.drills ?? []).filter(d => d.type === "particle" && d.options?.length >= 3));
+      for (const d of pickSpread(contextPool, 2, seed + 1)) add(d);
+
+      // 2) 2 题听音选义
+      const listenPool = units.flatMap(u =>
+        (u.drills ?? []).filter(d => d.type === "listen" && d.options?.length >= 3));
+      for (const d of pickSpread(listenPool, 2, seed + 2)) add(d);
+
+      // 3) 2 题本篇场景短语应对（来自 chapter.phraseCatIds）
+      const chapterPhrases = allCats
+        .filter(c => chapter.phraseCatIds?.includes(c.id))
+        .flatMap(c => c.items ?? [])
+        .filter(it => it.ja && it.zh && !/[_…]{2,}/.test(it.ja));
+      const pickedPhrases = pickSpread(chapterPhrases, 2, seed + 3);
+      const distractorBase = [...chapterPhrases, ...allCleanPhrases];
+
+      if (pickedPhrases[0]) {
+        const item = pickedPhrases[0];
+        const wrongs = [...new Set(shuffleWith(seed + 11, distractorBase.map(x => x.zh)).filter(z => z !== item.zh))].slice(0, 3);
+        if (wrongs.length >= 2) {
+          add({
+            type: "particle", typeLabel: "场景短语",
+            prompt: item.ja, instruction: "听到这句常用短语，它在说什么？",
+            answer: item.zh, options: shuffleWith(seed + 12, [item.zh, ...wrongs]),
+            why: item.ja + " ＝ " + item.zh,
+          });
+        }
+      }
+      if (pickedPhrases[1]) {
+        const item = pickedPhrases[1];
+        const wrongs = [...new Set(shuffleWith(seed + 21, distractorBase.map(x => x.ja)).filter(j => j !== item.ja))].slice(0, 3);
+        if (wrongs.length >= 2) {
+          add({
+            type: "particle", typeLabel: "场景应对",
+            prompt: "场景需求：「" + item.zh + "」", instruction: "选出最自然地道的日语说法",
+            answer: item.ja, options: shuffleWith(seed + 22, [item.ja, ...wrongs]),
+            why: item.ja + "（" + item.zh + "）",
+          });
+        }
+      }
+
+      // 4) 1 题篇章核心词配对（跨单元挑 5 词）
+      const wordCandidates = shuffleWith(seed + 4, units.flatMap(u => u.words ?? []));
+      const pairs = [];
+      for (const w of wordCandidates) {
+        if (!w.w || !w.zh) continue;
+        if (pairs.some(([ja, zh]) => ja === w.w || zh === w.zh)) continue;
+        pairs.push([w.w, w.zh]);
+        if (pairs.length === 5) break;
+      }
+      if (pairs.length >= 4) add({ type: "match", typeLabel: "篇章词义配对", pairs });
+
+      // 5) 1 题开口/造句输出（优先 zh2ja，其次 speak）
+      const outputPool = units.flatMap(u =>
+        (u.drills ?? []).filter(d => d.type === "zh2ja" || d.type === "speak"));
+      for (const d of pickSpread(outputPool, 1, seed + 5)) add(d);
+
+      // 6) 若不足 8 题，从本篇其余合格题型补足
+      if (drills.length < 8) {
+        const fallback = shuffleWith(seed + 6, units.flatMap(u =>
+          (u.drills ?? []).filter(d => d.type !== "match")));
+        for (const d of fallback) {
+          if (drills.length >= 8) break;
+          add(d);
+        }
+      }
+
+      challenges.push({
+        chapterId: chapter.id,
+        stageId: stage.id,
+        stageOrder: stage.order,
+        stageName: stage.name,
+        title: chapter.title,
+        scene: chapter.scene,
+        stamp: chapter.stamp ?? stage.stamp,
+        level: stage.jlptMap.primary,
+        unitRange: chapter.unitRange,
+        drills,
+      });
+    }
+  }
+  return challenges;
+}

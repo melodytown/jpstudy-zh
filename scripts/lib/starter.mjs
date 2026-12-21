@@ -1,33 +1,86 @@
-// 入门对话限定在本级词表。按明确的词形还原辞书形，避免把「会います」认成「会」。
+import { conjugate, toSurface } from "./conjugate.mjs";
+
+// 入门与情境对话限定在 N5/N4 词表。复用活用器还原辞书形，避免把「会います」认成「会」。
 // 遇到未覆盖的字或词形直接报错。排课与验收都从日文重新解析。
 const forms = {
   間違える: "間違えました", 疲れる: "疲れた", 寝る: "寝たい",
   ある: "あります ありません", いる: "います いません", する: "します しました しましょう",
   行く: "行きます 行きました 行きません 行きましょう 行って 行った 行かなければ 行かなくても",
-  来る: "来て", 見る: "見ます 見ません 見に", 見せる: "見せます",
+  来る: "来て 来ます", 見る: "見ます 見ません 見に 見にくい", 見せる: "見せます",
+  怖い: "怖がります 怖がる",
+  重い: "重そう 重そうです 重そうですね",
+  手伝う: "手伝わせて 手伝わせます",
   教える: "教えます", 渡す: "渡します", 会う: "会います", 読む: "読みます", 書く: "書きます",
   泳ぐ: "泳ぎます 泳いだり", 持つ: "持ちましょう 持って", 掛かる: "掛かります",
   食べる: "食べたい 食べません", 買う: "買います 買いました 買った", 聞く: "聞きながら",
   並べる: "並べて", 切る: "切って", 入れる: "入れて 入れます 入れない 入れません", 座る: "座って", 入る: "入って",
   大きい: "大きかった 大きくない", 要る: "要ります 要りません", 明るい: "明るく", うるさい: "うるさくない",
-  着く: "着きました 着いた", 乗る: "乗りました 乗りませんでした", 待つ: "待っています",
-  降りる: "降りて", 歩く: "歩きます 歩いて", 置く: "置いた", 寒い: "寒く",
+  着く: "着きました 着いた", 乗る: "乗りました 乗りませんでした 乗れます", 待つ: "待っています",
+  降りる: "降りて", 歩く: "歩きます 歩いて", 置く: "置いた 置いて", 寒い: "寒く",
 };
-const endings = "あ だ でしょう なりません です でした ではありません か が は の で に へ を と や な も よ ね から まで ごろ くらい ください て はいけません という したり こと 全然 なります ました ほう".split(" ");
+const endings = (
+  "だ でしょう だろう なりません です でした ではありません か が は の で に へ を と や な も よ ね から まで までに ごろ くらい ほど ずつ ください て はいけません という したり こと 全然 なります ました ほう " +
+  "し けど けれど けれども ば たら なら ために ように ようにします ようにしています ようになりました ようになった ようにする ようになる " +
+  "ほしい ほしいんです ほしいんですが たがっています たがる がります がる かもしれない かもしれません かもしれませんね はず はずだ はずです はずがない はずがありません かどうか " +
+  "しか ばかり ところ ところだ ところです やすい やすいです やすいですよ にくい にくいです にくいので らしい らしいです " +
+  "ないといけない なくちゃ させてください でございます ても構いません 構いません ばよかった たらどう ほうがいい とか など かな かしら ないで おきに 目 さ " +
+  "あげます あげる あげた くれます くれました くれた くれる もらいます もらおう もらった もらう 伺っても 伺います 伺う " +
+  "いきます いく いった きます くる きた おきます おきました おきましょう おこう おく おいた " +
+  "しまいました しまいます しまう くださいました くださいます いただいた いただきました いただく みます みましょう みる " +
+  "あります ありました ある います いました いません いる ようです ようだ みたい みたいです みたいだ " +
+  "すぎる すぎます すぎて すぎた 方 ことにします ことにしました ことになりました ことになる ことができます ことができる " +
+  "と思います と思っています と思う と言っていました と言います なさい ても でも のに ので んです んですよ んですか んですね そうなんです そうなんですか そうですね " +
+  "とき あいだ あいだに 中 さん わかりました ついています しすぎて 飲み方 気をつけて しています していました して します " +
+  "お ご ええ じゃあ あれ えっ ちょうど いっしょに いっしょ もう まだ ずっと ちょっと とても 本当 ください くださいね なるほど さっき だんだん 少しずつ そんなに もっと うち"
+).split(" ");
 
-export function dialogueReader(words) {
+function verbGroupOf(w) {
+  if (w.pos?.isVerb) {
+    if (w.w.endsWith("する") || w.r.endsWith("する")) return "vs";
+    if (w.r === "くる" || w.w === "来る") return "vk";
+    return w.pos.verbGroup === 1 ? "g5" : w.pos.verbGroup === 2 ? "g1" : null;
+  }
+  if (w.pos?.adj === "i") return "adji";
+  return null;
+}
+
+export function dialogueReader(words, levels = ["N5"]) {
   const dict = new Map();
   const add = (surface, entry) => {
-    if (!dict.has(surface)) dict.set(surface, entry);
+    if (surface && !dict.has(surface)) dict.set(surface, entry);
   };
-  const entries = words.filter(w => w.level === "N5").sort((a, b) => Number(a.r === "ちゅう") - Number(b.r === "ちゅう"));
+  const allow = new Set(levels);
+  const rank = (lv) => (lv === "N5" ? 0 : lv === "N4" ? 1 : 2);
+  const entries = words
+    .filter(w => allow.has(w.level))
+    .sort((a, b) => rank(a.level) - rank(b.level) || Number(a.r === "ちゅう") - Number(b.r === "ちゅう"));
   for (const w of entries) {
     add(w.w, w);
     for (const form of forms[w.w]?.split(" ") ?? []) add(form, w);
   }
+  for (const w of entries) {
+    const grp = verbGroupOf(w);
+    if (!grp || !w.r) continue;
+    const conj = conjugate(w.r, grp);
+    for (const vals of Object.values(conj)) {
+      for (const v of vals) {
+        const surf = toSurface(w.w, w.r, v);
+        if (surf && surf.length >= 2) add(surf, w);
+      }
+    }
+    const polite = conj.plain_polite?.[0];
+    if (polite?.endsWith("ます")) {
+      const stem = toSurface(w.w, w.r, polite.slice(0, -2));
+      if (stem && stem.length >= 2) add(stem, w);
+    }
+  }
   for (const suffix of endings) add(suffix, null);
+  if (allow.has("N5") && !allow.has("N4")) add("あ", null);
+  for (const aux of ["しまいました", "しまいます", "しまった", "ありがとうございます", "てしまいました", "てしまいます", "てしまった", "てしまう", "ておきました", "ておきます", "ておきましょう", "ておこう", "ておく", "ておいた", "てみました", "てみます", "てみましょう", "てみる", "てあります", "てありました", "てある", "ていきます", "ていく", "てきます", "てくる", "てきた", "てくれます", "てくれました", "てくれる", "てもらいます", "てもらいました", "てもらう", "てあげます", "てあげる", "てくださいます", "てくださいました", "てくださる", "ていただきます", "ていただいた", "ていただく", "ていただけますか", "ていただけませんか", "てくれませんか", "てほしい", "てほしいんです", "てほしいんですが", "させられました", "させられる", "ていました", "ています", "ていません", "ている"]) {
+    dict.set(aux, null);
+  }
   for (const [form, base] of Object.entries({
-    お願いします: "お願い", ください: "下さい", 階: "〜階", 回: "〜回",
+    お願いします: "お願い", ください: "下さい", 階: "〜階", 回: "〜回", 枚: "〜枚", 屋: "〜屋", 個: "〜個", 分: "〜分",
   })) {
     const w = entries.find(w => w.w === base);
     if (w) dict.set(form, w);
@@ -62,8 +115,39 @@ export function dialogueLine({ ja: marked, zh }, read) {
   if (end < marked.length) ruby.push([marked.slice(end), null]);
   if (!zh || ruby.some(([s, r]) => !r && /[一-龥々\[\]]/.test(s))) throw Error("对话缺少注音或译文 " + marked);
   const ja = ruby.map(([s]) => s).join("");
+  const toks = read(ja).filter(t => t.kind === "word");
   return { ja, ruby, zh, src: "dialogue", audio: null, len: [...ja].length,
-    wordIds: [...new Set(read(ja).map(t => t.id))] };
+    wordIds: [...new Set(toks.map(t => t.id))] };
+}
+
+// 为 N4 等进阶课程增量挂载原创情境对话，并硬校验 R1（每句不含未教词）。
+export function applyScenarioLessons(units, words, lessonsByGrammar, segment, tu) {
+  if (!lessonsByGrammar) return;
+  const byId = new Map(words.map(w => [w.id, w]));
+  for (const u of units) {
+    if (u.lesson) continue;
+    const entry = lessonsByGrammar[u.grammar[0]];
+    if (!entry) continue;
+    const { dialogue, ...lesson } = entry;
+    if (!lesson.title || !lesson.goal || !lesson.tip || !lesson.task || !Array.isArray(dialogue) || dialogue.length < 4) {
+      throw Error("情境课配置异常 " + u.id);
+    }
+    if (!lesson.checks?.length || lesson.checks.some(q => !q.prompt || !q.answer || !q.why || new Set([q.answer, ...q.wrong]).size !== 3)) {
+      throw Error(u.id + " 情境判断题配置异常");
+    }
+    const lines = dialogue.map(s => dialogueLine(s, segment));
+    for (const line of lines) {
+      const bad = line.wordIds.filter(id => (tu.get(id) ?? Infinity) > u.index);
+      if (bad.length) {
+        const names = bad.map(id => `${byId.get(id)?.w ?? id}@u${tu.get(id) ?? "?"}`).join(", ");
+        throw Error(`${u.id} 原创对话含未教词: ${line.ja} -> ${names}`);
+      }
+    }
+    const cap = Math.max(lines.length, u.sentences.length);
+    const merged = [...lines, ...u.sentences.filter(s => !lines.some(l => l.ja === s.ja))].slice(0, cap);
+    u.sentences = merged;
+    u.lesson = { ...lesson, turns: lines.length };
+  }
 }
 
 export function planStarter(words, items, lessons, chapters) {

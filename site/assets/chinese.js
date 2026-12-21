@@ -138,6 +138,8 @@ export function localizeData(url, data) {
     for (const w of data) if (w.z) w.z = gloss(w.z);
   } else if (url.endsWith("/listening.json")) {
     data.forEach(localizeQuestion);
+  } else if (url.endsWith("/challenges.json")) {
+    for (const c of data) for (const d of c.drills ?? []) localizeQuestion(d);
   } else if (/\/units\/u\d+\.json$/.test(url)) {
     if (data.focus) data.focus.pattern = grammarTitle(data.focus.pattern);
     for (const g of data.grammar ?? []) localizeGrammar(g);

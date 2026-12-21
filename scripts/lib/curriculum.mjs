@@ -1,4 +1,4 @@
-import { planStarter } from "./starter.mjs";
+import { planStarter, applyScenarioLessons, dialogueReader } from "./starter.mjs";
 import { buildSegmenter } from "./tokenize.mjs";
 
 const LEVELS = { N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 };
@@ -76,11 +76,12 @@ function spreadGrammar(items, lessons) {
   return result;
 }
 
-export function buildCurriculum(words, grammar, extra = [], chapters = null, starter = null) {
+export function buildCurriculum(words, grammar, extra = [], chapters = null, starter = null, scenarioLessons = null) {
   const { units, tu } = planUnits(words, grammar, extra, chapters, starter);
   if (tu.size !== words.length || (chapters && chapters.size !== units.length + 1)) throw Error("词表或篇章覆盖不完整");
   const { accepted, dropped } = collectSentences(words, extra, units, tu);
   dropped.beyondCurriculum += assignSentences(units, tu, accepted);
+  if (scenarioLessons) applyScenarioLessons(units, words, scenarioLessons, dialogueReader(words, ["N5", "N4"]), tu);
   const byId = new Map(words.map(w => [w.id, w]));
   return { units, report: summarize(units, tu, dropped, byId) };
 }

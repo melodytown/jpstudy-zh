@@ -25,6 +25,8 @@ export const preferences = {
     return value == null ? null : value === "1";
   },
   setLevelOpen: (level, open) => localStorage.setItem(`phaseOpen:${level}`, open ? "1" : "0"),
+  goalRoute: () => read("goalRoute") ?? "all",
+  setGoalRoute: (id) => localStorage.setItem("goalRoute", id),
   favorites() {
     const ids = readJSON("favGrammar");
     return Array.isArray(ids) ? ids : [];

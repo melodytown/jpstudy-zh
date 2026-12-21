@@ -13,6 +13,7 @@ const ROUTES = [
   { re: /^#\/$/, nav: "home", title: "日本語 · 课程", load: () => import("./home.js") },
   { re: /^#\/units(?:\/(exam|c\d{2}))?$/, nav: "units", title: "日本語 · 课程地图", load: () => import("./units.js"), args: m => ({ id: m[1] }) },
   { re: /^#\/unit\/(u\d+)$/, nav: "units", title: (m) => `日本語 · ${m[1]}`, load: () => import("./unit.js"), args: (m) => ({ id: m[1] }) },
+  { re: /^#\/challenge\/(c\d{2})$/, nav: "units", title: (m) => `日本語 · 御朱印挑战 ${m[1]}`, load: () => import("./challenge.js"), args: (m) => ({ id: m[1] }) },
   { re: /^#\/review$/, nav: "review", title: "日本語 · 复习", load: () => import("./review.js") },
   { re: /^#\/kana$/, nav: "", title: "日本語 · 五十音", load: () => import("./kana.js") },
   { re: /^#\/about$/, nav: "", title: "日本語 · 关于", load: () => import("./about.js") },
