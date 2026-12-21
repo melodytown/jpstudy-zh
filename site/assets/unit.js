@@ -218,10 +218,11 @@ function starterVocabulary(unit) {
 function dialogueBox(lines, roles = false) {
   const dialog = el("div", { class: "dialogue card" });
   if (roles) {
+    dialog.classList.add("hide-translation");
     const toggle = el("button", { class: "ghost small", onclick: () => {
       const hidden = dialog.classList.toggle("hide-translation");
       toggle.textContent = hidden ? "显示中文" : "遮住中文";
-    } }, "遮住中文");
+    } }, "显示中文");
     dialog.append(el("div", { class: "row" }, "先听一遍，再和同伴交换角色。", toggle));
   }
   lines.forEach((s, k) => {

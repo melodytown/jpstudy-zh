@@ -43,7 +43,7 @@ export async function render(view, { id, signal, summary } = {}) {
         el("span", { class: "ph-name" }, stageName(stage)),
         el("span", { class: "dim small" }, stage.finished + "/" + stage.units.length + " 课")),
       bar(stage.pct),
-      el("span", { class: "badge" }, "≈ " + stage.jlptMap.label + " · " + stage.jlptMap.cefr),
+      el("span", { class: "badge" }, "≈ " + stage.jlptMap.label),
       el("span", { class: "ph-arrow" }, "▾"));
     const block = el("section", { class: "phase-block" }, head, panel);
     function toggle(show) {

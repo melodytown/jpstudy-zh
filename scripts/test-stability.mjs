@@ -406,15 +406,45 @@ scenario("首课看车站标识、遮住译文、按指示辨路", async page =>
   assert.equal(await exercise.locator("summary").isVisible(), false);
   assert.equal(await page.locator(".dialogue .dline").count(), 6);
   assert.equal(await page.locator(".lesson-word").count(), 20);
-  assert.match(await page.locator(".dialogue").innerText(), /出口在右边/);
-  await page.getByText("遮住中文", { exact: true }).click();
   assert.equal(await page.locator(".dialogue .zh:visible").count(), 0);
   await page.getByText("显示中文", { exact: true }).click();
   assert.equal(await page.locator(".dialogue .zh:visible").count(), 6);
+  assert.match(await page.locator(".dialogue").innerText(), /出口在右边/);
+  await page.getByText("遮住中文", { exact: true }).click();
+  assert.equal(await page.locator(".dialogue .zh:visible").count(), 0);
   await page.getByText("开始练习", { exact: true }).click();
   await page.getByRole("button", { name: "出口 →", exact: true }).click();
   assert.match(await page.locator(".ex-feedback.ok").innerText(), /箭头向右/);
   assert.equal(await page.evaluate(() => document.body.scrollWidth), 320);
+});
+
+scenario("手机只显示 JLPT 等级，重新进入情境对话时默认遮住中文", async page => {
+  await page.route("https://**/*", r => r.abort());
+  await page.setViewportSize({ width: 436, height: 789 });
+  const otherLevels = /CEFR|Pre-A1|\b[ABC][12]\b/i;
+  await page.goto("/#/", { waitUntil: "domcontentloaded" });
+  await page.locator(".map-row").first().waitFor();
+  assert.doesNotMatch(await page.locator(".passport").innerText(), otherLevels);
+  assert.doesNotMatch(await page.locator(".map-card").innerText(), otherLevels);
+  await page.goto("/#/units");
+  const badges = page.locator(".phase-head .badge");
+  await badges.first().waitFor();
+  assert.equal(await badges.count(), 9);
+  assert.equal(await badges.first().innerText(), "≈ N5 启蒙");
+  for (const text of await badges.allTextContents()) {
+    assert.match(text, /N[1-5]/);
+    assert.doesNotMatch(text, otherLevels);
+  }
+  await page.goto("/#/unit/u011");
+  const dialogue = page.locator(".dialogue").first();
+  for (let i = 0; i < 2; i++) {
+    if (i) await page.reload({ waitUntil: "domcontentloaded" });
+    await dialogue.waitFor();
+    assert.equal(await dialogue.locator(".dline .jp:visible").count(), 4);
+    assert.equal(await dialogue.locator(".zh:visible").count(), 0);
+    await dialogue.getByRole("button", { name: "显示中文" }).click();
+    assert.equal(await dialogue.locator(".zh:visible").count(), 4);
+  }
 });
 
 async function mobileLesson(page) {

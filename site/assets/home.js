@@ -58,7 +58,7 @@ export async function render(view, { signal, summary } = {}) {
         el("div", { class: "dim small" }, current.ja + " · 已学 " + learned.size + " 词"))),
     el("div", { class: "ph-bar" }, el("i", { style: "width:" + current.pct + "%" })),
     el("div", {}, current.tagline),
-    el("div", { class: "dim small" }, "本幕目标 ≈ JLPT " + current.jlptMap.label + " · CEFR " + current.jlptMap.cefr),
+    el("div", { class: "dim small" }, "本幕目标 ≈ JLPT " + current.jlptMap.label),
     el("div", { class: "small" }, level + " 课程进度 " + levelPct + "% · " + current.finished + "/" + current.units.length + " 课（本幕）"),
     el("a", { href: "#/units/" + c.id }, "已完成 " + chapters.filter(ch => !ch.left).length + "/" + chapters.length
       + " 篇" + (c.left ? " · 「" + c.scene + "」还差 " + c.left + " 课 →" : " · 回顾终章 →")),
@@ -71,7 +71,7 @@ export async function render(view, { signal, summary } = {}) {
       el("span", { class: "ml" }, stageName(s)),
       el("span", { class: "mbar" }, el("i", { style: "width:" + s.pct + "%" })),
       el("span", { class: "mc" }, s.finished + "/" + s.units.length),
-      el("span", { class: "badge" }, "≈ " + s.jlptMap.primary + " · " + s.jlptMap.cefr)));
+      el("span", { class: "badge" }, "≈ " + s.jlptMap.primary)));
   }
   view.append(map);
 
