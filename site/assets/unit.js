@@ -14,6 +14,7 @@ import { progressForUnit, ensureUnitCards, saveScore, markTask } from "./domain/
 import { PASS_SCORE } from "./domain/exercise.js";
 import { runExercises } from "./exercises.js";
 import { posLabel } from "./chinese.js";
+import { mioScene } from "./components/mio.js";
 import { kanaGrid } from "./kana.js";
 
 // 朗读列：词/例句 双轨播放——有录音放录音，没录音退回系统语音。
@@ -84,7 +85,7 @@ function appendPractice(view, unit, st, { signal, updateDue }) {
 }
 
 // —— u000 五十音入门课 ——
-async function renderKana(view, unit, { prev, next, done, st, signal, updateDue, stage, chapter }) {
+async function renderKana(view, unit, { scene, prev, next, done, st, signal, updateDue, stage, chapter }) {
   const kana = await getJSON("data/kana.json");
   if (signal?.aborted) return;
   document.title = `${unit.id} · ${unit.title}`;
@@ -103,8 +104,7 @@ async function renderKana(view, unit, { prev, next, done, st, signal, updateDue,
     st.passed ? el("span", { class: "badge ok" }, `达标 ${st.best}%`) : null,
     el("span", { class: "badge" }, "假名 104"),
   ));
-  view.append(el("div", { class: "intro" },
-    "刚到车站，先从三块招牌开始。听一遍，按拍子跟读，再用下面的五十音图找到对应的假名。"));
+  if (scene) view.append(scene);
 
   if (unit.signs) view.append(signBoard(unit));
 
@@ -419,11 +419,12 @@ function appendTask(view, unit, chapter, st, signal) {
 
 /** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
 export async function render(view, { id = "u001", signal, updateDue, summary } = {}) {
-  const [unit, index, st, { stages }] = await Promise.all([
+  const [unit, index, st, { stages }, scene] = await Promise.all([
     getJSON(`data/units/${id}.json`),
     getJSON("data/index.json"),
     progressForUnit(id, summary),
     getJSON("data/curriculum-stages.json"),
+    mioScene(id, signal),
   ]);
   const pos = index.findIndex((u) => u.id === id);
   const prev = index[pos - 1];
@@ -435,7 +436,7 @@ export async function render(view, { id = "u001", signal, updateDue, summary } =
   const chapter = stage.chapters.find(c => c.id === entry.chapterId);
 
   // —— 000 号课：五十音入门（无词/语法，专用版式） ——
-  if (unit.kind === "kana") return renderKana(view, unit, { prev, next, done, st, signal, updateDue, stage, chapter });
+  if (unit.kind === "kana") return renderKana(view, unit, { scene, prev, next, done, st, signal, updateDue, stage, chapter });
 
   const title = lessonTitle(entry);
   document.title = `${unit.id} · ${title}`;
@@ -457,13 +458,16 @@ export async function render(view, { id = "u001", signal, updateDue, summary } =
   );
   view.append(crumb);
 
-  // —— 导语（黄） ——
-  view.append(el("div", { class: "intro" },
+  // 第一幕以消息开场，教学目标随时可查。
+  if (scene) view.append(scene);
+  const intro = el("div", { class: "intro" },
     unit.lesson?.goal ?? (unit.focus?.task ? "先听例句，想一想怎么开口。" + unit.focus.task : "本课练习「" + entry.scene + "」。先听下面的例句，再试着用自己的话复述。"),
     unit.lesson ? `对话 ${unit.lesson.turns} 句，学习 ${unit.grammar.length} 个表达，含拓展词共 ${unit.words.length} 词。` :
       `本课 ${unit.words.length} 个新词、${unit.grammar.length} 个新语法点、${unit.sentences.length} 句精读。`,
     st.inferred ? "本课词汇已全部复习，进度为推定完成。学完本课后可确认语法覆盖。" :
-      st.known ? "其中已学 " + st.known + " 词。" : ""));
+      st.known ? "其中已学 " + st.known + " 词。" : "");
+  view.append(scene ? el("details", { class: "mio-goal" },
+    el("summary", {}, "本课目标 · " + unit.lesson.turns + " 句对话" + (st.inferred ? " · 推定完成" : "")), intro) : intro);
 
   if (unit.lesson) starterLesson(view, unit, chapter, st, signal);
   else regularLesson(view, unit, chapter, st, signal, index, pos);

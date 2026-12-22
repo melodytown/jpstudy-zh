@@ -145,3 +145,43 @@ test("打卡计算可指定当地日期，跨月和跨年不依赖数据库", as
   const state = s.summarizeCheckins(rows, new Date(2026, 0, 2, 0, 10));
   assert.deepEqual([state.today, state.streak, state.longest, state.monthCount, state.total], [false, 3, 3, 1, 3]);
 });
+
+test("第一幕 21 站的日语回信、七处跨课选择和两条路线各自可回看", async () => {
+  const { journey, pageFor } = await import("../site/assets/domain/first-act.js");
+  const { validNotes } = await import("../site/assets/storage/journal.js");
+  const ids = Array.from({ length: 21 }, (_, i) => "u" + String(i).padStart(3, "0"));
+  assert.deepEqual(Object.keys(journey), ids);
+  const branches = [];
+  for (const id of ids) {
+    const { first, other, from, art, place, time } = journey[id];
+    assert.ok(art && place && time);
+    assert.equal(pageFor(id, {}).ja, first.ja);
+    if (from) {
+      assert.ok(from < id && journey[from].first.replies.every(r => !r.retry));
+      assert.equal(journey[from].from, "");
+      branches.push(from);
+      const notes = { [id]: first.replies.findIndex(r => !r.retry), [from]: 1 };
+      const second = pageFor(id, notes);
+      assert.equal(second.ja, other.ja);
+      assert.equal(second.answer, undefined);
+      assert.notEqual(first.lead, other.lead);
+      notes[second.key] = other.replies.findIndex(r => !r.retry);
+      assert.ok(validNotes(notes));
+      assert.equal(pageFor(id, notes).answer, other.replies[notes[second.key]]);
+      notes[from] = 0;
+      assert.equal(pageFor(id, notes).answer, first.replies[notes[id]]);
+    }
+    for (const scene of [first, other].filter(Boolean)) {
+      assert.ok(scene.lead && scene.replies.length === 2);
+      const valid = scene.replies.filter(r => !r.retry);
+      assert.ok(valid.length && scene.replies.every(r => r.feedback));
+      for (const line of [scene, ...scene.replies, ...valid.map(r => r.reaction)]) {
+        assert.ok(line?.ja && line.zh, id);
+        assert.doesNotMatch(line.ja.replace(/\{[^|]+\|[ぁ-ゖ]+\}/g, ""), /[{}|一-龥]/, id);
+      }
+    }
+  }
+  assert.equal(branches.length, 7);
+  assert.deepEqual(branches, ids.filter(id => journey[id].first.replies.every(r => !r.retry)));
+  for (const bad of [[], { u021: 1 }, { u002: 2 }, { "u001-b": "0" }]) assert.ok(!validNotes(bad));
+});

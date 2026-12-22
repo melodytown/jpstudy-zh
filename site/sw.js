@@ -9,7 +9,7 @@
 //   Google Fonts                     stale-while-revalidate —— 离线自动回退系统字体（站点本来就有兜底）
 //
 // 注意：不缓存 site/data 之外的任何动态内容；学习进度在 IndexedDB，与 SW 无关。
-const SHELL = "jpstudy-shell-v16";
+const SHELL = "jpstudy-shell-v17";
 const DATA = "jpstudy-data-v5";
 const MEDIA = "jpstudy-media-v1";
 const FONTS = "jpstudy-fonts-v1";
@@ -26,6 +26,10 @@ const SHELL_FILES = [
   "assets/components/audio-button.js",
   "assets/components/progress-backup.js",
   "assets/components/ruby.js",
+  "assets/components/mio.js",
+  "assets/components/mio-scene.js",
+  "assets/domain/first-act.js",
+  "assets/storage/journal.js",
   "assets/core/date.js",
   "assets/core/dom.js",
   "assets/core/resources.js",

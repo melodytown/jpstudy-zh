@@ -1177,6 +1177,77 @@ label.inline select { flex: 1 1 200px; min-width: 0; max-width: 100%; }
 :is(.schedule, .rentals) .direction { color: var(--accent); font-size: 1.05rem; font-weight: bold; }
 .schedule .direction { border-bottom: 1px solid var(--line); width: 85%; padding-bottom: 8px; }
 .challenge-meta h1.page { font-size: clamp(1.15rem, 4.5vw, 1.7rem); text-wrap: balance; }
+
+/* 第一幕 · 澪的来信和旅途手账 */
+.mio { margin: 14px 0 8px; border-radius: var(--r); overflow: hidden; background: var(--panel); box-shadow: var(--shadow); border: 1px solid var(--line); }
+.mio-banner { height: clamp(102px, 19vw, 138px); position: relative; display: flex; align-items: center; background: linear-gradient(#80bec8, #ffe7b8 85%); }
+.mio-banner.school { background: linear-gradient(#91c6cc, #fff5cd); }
+.mio-banner.cafe { background: linear-gradient(#eab776, #ffe9b9); }
+.mio-banner.sunset { background: linear-gradient(#bf8080, #ffbc75 57%, #ffd595); }
+.mio-banner.night { background: linear-gradient(#263455, #866989 60%, #fa996d); }
+.mio-art { position: absolute; inset: 0 0 0 auto; width: min(100%, 518px); }
+.mio-art svg, .mio-face svg { display: block; height: 100%; width: 100%; }
+.mio-banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #163a38 0%, #163a38e6 max(12%, 100% - 460px), transparent max(66%, 100% - 233px)); }
+.mio-place { position: relative; z-index: 1; color: #fff9e5; padding-left: clamp(16px, 4vw, 36px); text-shadow: 0 1px 4px #173736; }
+.mio-place small { color: #ffe0a2; font-weight: 600; letter-spacing: .075em; }
+.mio-place strong { display: block; font-size: clamp(1.25rem, 4.8vw, 1.7rem); font-family: var(--font-display); margin-top: 3px; letter-spacing: .04em; }
+.mio-body { padding: 0 20px 16px; }
+.mio-meta, .mio-ask, .mio-replies { display: flex; align-items: center; gap: 9px; }
+.mio-meta { min-height: 43px; }
+.mio-face { position: relative; z-index: 1; width: 62px; height: 62px; border: 3px solid var(--panel); border-radius: 50%; background: var(--panel); overflow: hidden; margin-top: -24px; }
+.mio-meta b { font-family: var(--font-display); font-size: 1.15rem; }
+.mio-meta small, .mio-goal { color: var(--muted); }
+.mio-book { font-size: .8rem; color: var(--accent); background: none; border-color: transparent; padding: 9px 0; }
+.mio-book:hover { border-color: transparent; text-decoration: underline; }
+.mio-lead { font-size: .92rem; line-height: 1.7; color: var(--ink2); margin-top: 5px; }
+.mio-origin { display: inline-block; font-size: .82rem; background: var(--panel2); color: var(--ink2); border-radius: 6px; padding: 4px 9px; margin: 4px 0; }
+.mio-ask { justify-content: space-between; margin: 6px 0; }
+.mio-ask .ghost { flex-shrink: 0; font-size: .78rem; padding: 8px; }
+.mio-voice { padding: 7px 0; color: var(--accent); background: transparent; border: 0; text-align: left; font-size: .82rem; }
+.mio-voice .jp { color: var(--ink); font-size: 1.12rem; font-weight: 600; }
+.mio-voice:hover .jp { color: var(--accent); }
+.mio-fork { display: none; color: var(--ink2); font-size: .76rem; border-left: 1px solid var(--line2); padding-left: 8px; }
+.mio-choice .mio-fork { display: block; }
+.mio-voice, .mio-option { text-wrap: balance; }
+.mio-reaction { border-top: 1px dashed var(--line2); padding-top: 4px; }
+.mio-reaction .small { color: var(--ink2); font-size: .9rem; }
+.mio-reaction .mio-voice .jp { font-size: 1rem; }
+.mio-zh { display: none; font-size: .82rem; font-family: var(--font-ui); }
+.translated .mio-zh { display: block; color: var(--ink2); }
+.mio-replies { align-items: stretch; margin-top: 8px; }
+.mio-option, .mio-sent { flex: 1; min-width: 0; min-height: 44px; padding: 10px 6px; font-size: 1rem; background: color-mix(in srgb, var(--ok-soft) 48%, var(--panel)); border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); }
+.mio-option:hover, .mio-sent { background: var(--ok-soft); }
+.mio-option.reconsider { background: var(--warn-soft); border-color: var(--warn); }
+.mio-feedback:not(:empty) { font-size: .9rem; margin-top: 12px; line-height: 1.72; }
+.mio-feedback b { color: var(--accent); }
+.mio-ending { font-family: var(--font-display); padding-top: 10px; margin-top: 8px; border-top: 1px dashed var(--line2); }
+.mio-goal { font-size: .84rem; margin: 10px 0; }
+.mio-goal summary { cursor: pointer; }
+.travel-book { margin: auto; max-width: 94vw; width: min(500px, 94vw); max-height: 80dvh; padding: 18px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); overscroll-behavior: contain; }
+.travel-book::backdrop { background: #21150999; }
+.travel-book h2 { margin: 0; font-family: var(--font-display); }
+.travel-list { margin: 12px 0 20px; display: grid; gap: 10px; max-height: 50dvh; overflow: auto; overscroll-behavior: contain; }
+.travel-list article { border-left: 3px solid var(--accent); background: var(--paper); padding: 12px; border-radius: 2px 10px 10px 2px; }
+.travel-list article > * { display: block; margin: 5px 0; }
+@media (max-width: 560px) {
+  .mio-body { padding: 0 12px 13px; }
+  .mio-replies { gap: 6px; }
+  .mio-meta { gap: 6px; }
+  .mio-banner::after { background: linear-gradient(90deg, #163a38f5, #163a38cf 25%, transparent 73%); }
+  .mio-option, .mio-sent { font-size: .94rem; }
+  .mio-face { height: 54px; width: 54px; margin-top: -18px; }
+  .mio-replies:has(.mio-option.long) { flex-direction: column; }
+}
+@media (max-width: 379px) {
+  .view:has(.mio) > .kicker { letter-spacing: .12em; }
+  .mio-choice .mio-meta small { display: none; }
+  .mio-meta { gap: 4px; }
+  .mio-fork { padding-left: 4px; }
+  .mio-book { font-size: .74rem; }
+  .mio-voice .jp { font-size: 1rem; }
+  .mio-replies:has(.mio-option) { flex-direction: column; }
+}
+
 .mission-heading { scroll-margin-top: 80px; }
 .mission-heading:not(:empty) { padding: 18px 20px; border-radius: var(--r); color: #fffdf3; background: #1c4943; }
 .mission-heading .kicker { color: #ffdc77; }

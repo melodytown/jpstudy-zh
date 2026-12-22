@@ -1,3 +1,4 @@
+import { JOURNAL_KEY, validNotes } from "./journal.js";
 import { idbTransaction } from "./database.js";
 import { CHECKIN_PREFIX } from "../domain/checkin.js";
 import { progressKey, taskKey } from "../domain/progress.js";
@@ -35,6 +36,7 @@ function validProgress(row) {
   if (typeof row?.id !== "string") return false;
   if (/^(?:(?:v2|dialogue):)?u\d{3,}$/.test(row.id)) return validTime(row.doneAt);
   if (!validTime(row.at) || row.doneAt != null) return false;
+  if (row.id === JOURNAL_KEY) return validNotes(row.notes);
   if (row.id.startsWith(CHECKIN_PREFIX)) {
     const date = row.id.slice(CHECKIN_PREFIX.length);
     return validTime(date + "T00:00:00.000Z") && typeof row.auto === "boolean";

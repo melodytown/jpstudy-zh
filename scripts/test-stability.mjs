@@ -772,3 +772,65 @@ for (const id of ["c01", "c02"]) {
     assert.deepEqual(state, { passed: true, best: 100, lastScore: 25, today: false, total: 1 });
   });
 }
+
+scenario("澪的回信可重选、重听和备份，路线独立且不代替完成课程或打卡", async page => {
+  await page.route("https://**/*", r => r.abort());
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/#/unit/u000", { waitUntil: "domcontentloaded" });
+  const story = page.locator(".mio");
+  const visit = async id => {
+    await page.evaluate(id => { location.hash = "#/unit/" + id; }, id);
+    await page.waitForFunction(id => document.title.startsWith(id) && document.querySelector(".mio"), id);
+  };
+  const reply = async i => {
+    await story.locator(".mio-option").nth(i).click();
+    await story.locator(".mio-reaction").waitFor();
+  };
+  await reply(1);
+  await visit("u001");
+  assert.match(await story.locator(".mio-voice").innerText(), /トイレ/);
+  assert.equal(await story.locator(".mio-zh:visible").count(), 0);
+  await story.getByText("看译文").click();
+  assert.equal(await story.locator(".mio-zh:visible").count(), 3);
+  await story.locator(".mio-option").nth(1).click();
+  assert.match(await story.locator(".mio-feedback").innerText(), /直走/);
+  assert.match(await story.locator(".mio-book").innerText(), /1 \/ 21/);
+  await reply(0);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await story.locator(".mio-sent").waitFor();
+  assert.equal(await story.locator(".mio-zh:visible").count(), 0);
+  await story.locator(".mio-book").click();
+  assert.equal(await page.locator("dialog article").count(), 2);
+  await page.keyboard.press("Escape");
+  await story.locator(".mio-origin").click();
+  await story.getByText("重选").click();
+  await reply(0);
+  await visit("u001");
+  assert.match(await story.locator(".mio-voice").innerText(), /バス/);
+  assert.equal(await story.locator(".mio-option").count(), 2);
+  await reply(1);
+  const backup = await page.evaluate(async () => {
+    const s = await import("/assets/storage/backup.js");
+    const text = await s.exportProgress();
+    await s.clearProgress();
+    await s.importProgress(text);
+    return JSON.parse(await s.exportProgress());
+  });
+  assert.deepEqual(backup.cards, []);
+  assert.equal(backup.units.length, 1);
+  assert.deepEqual(backup.units[0].notes, { u000: 0, "u001-b": 0, u001: 1 });
+  await visit("u000");
+  await story.getByText("重选").click();
+  await reply(1);
+  await visit("u001");
+  assert.match(await story.locator(".mio-sent").innerText(), /まっすぐ/);
+  await visit("u019");
+  await reply(1);
+  await visit("u020");
+  assert.match(await story.innerText(), /取到了书/);
+  await reply(0);
+  assert.match(await story.locator(".mio-ending").innerText(), /トイレ/);
+  await page.goto("/#/unit/u021");
+  await page.waitForFunction(() => document.title.startsWith("u021"));
+  assert.equal(await story.count(), 0);
+});
