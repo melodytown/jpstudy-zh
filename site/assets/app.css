@@ -1248,6 +1248,105 @@ label.inline select { flex: 1 1 200px; min-width: 0; max-width: 100%; }
   .mio-replies:has(.mio-option) { flex-direction: column; }
 }
 
+
+/* 第二幕 · 商店街。招牌、手绘菜单、随身小票共用一套柜台。 */
+.market {
+  --shop-ink: #214d47;
+  margin: 16px 0 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.shop-head, .shop-pay, .shop-prompt, .shop-letter, .shop-plate, .shop-count {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.shop-head {
+  color: #fff6df; padding: 14px 20px 22px; background: var(--shop-ink); position: relative;
+}
+.shop-head::after {
+  content: ""; position: absolute; bottom: 0; left: 0; right: 0; height: 9px;
+  background: repeating-linear-gradient(90deg,#b45035 0 23px,#f3dfb2 23px 46px);
+}
+.shop-head b { font-size: 1.48rem; display: block; font-weight: 700; letter-spacing: .14em; }
+.shop-head small, .shop-wallet small { color: #f2d7a8; font-size: .78rem; display: block; }
+button.shop-wallet { padding: 7px 12px; background: #123d39; border: 1px solid #ffffff52; color: inherit; text-align: right; }
+.shop-wallet strong { font-size: .95rem; }
+.shop-wallet:hover { border-color: #f2d7a8; }
+.shop-body, .shop-area { display: grid; gap: 12px; grid-template-columns: minmax(0,1fr); }
+.shop-body { padding: 18px 22px 12px; }
+.shop-lead { color: var(--ink2); font-size: .94rem; }
+.shop-letter { justify-content: start; }
+.shop-letter .mio-face { margin: 0; flex-shrink: 0; }
+.shop-prompt { flex-wrap: wrap; gap: 4px; }
+.shop-prompt details, .shop-hint { font-size: .82rem; color: var(--ink2); }
+.shop-prompt details[open] { flex-basis: 100%; }
+.shop-prompt summary, .shop-hint summary { color: var(--accent); cursor: pointer; padding-block: 5px; }
+.shop-hint[open] { padding: 4px 12px 10px; background: var(--panel2); border-radius: 8px; }
+.shop-voice { color: var(--accent); border: 0; background: none; padding: 5px 0; text-align: left; max-width: 100%; }
+.shop-voice .jp { color: var(--ink); font-weight: 600; font-size: 1.04rem; }
+.shop-voice:hover .jp { color: var(--accent); }
+.shop-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.shop-grid.drinks { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.shop-grid .shop-item { grid-template-columns: minmax(0,1fr); }
+.shop-prompt .shop-voice { text-wrap: balance; }
+.drinks .food-art { max-width: 100%; }
+.drinks .shop-item > .jp { min-height: 2.2em; align-content: end; }
+.shop-grid small { display: block; color: var(--ink2); font-size: .8rem; margin-top: 3px; }
+.shop-grid button:not(.shop-step), .shop-item {
+  position: relative; display: grid; align-content: center; justify-items: center;
+  padding: 10px; border-radius: 11px; background: var(--paper); border: 1px solid var(--line);
+  font-size: 1rem; text-align: center; text-wrap: balance;
+}
+.shop-grid button:hover:not(:disabled) { border-color: var(--accent); }
+.shop-grid button[aria-pressed="true"] { border-color: var(--ok); background: var(--ok-soft); }
+.shop-grid button[aria-pressed="true"]::after {
+  content: "✓"; position: absolute; right: 6px; top: 5px; width: 22px; line-height: 22px;
+  background: var(--shop-ink); color: white; font-size: .8rem; border-radius: 50%;
+}
+.food-art { width: 116px; display: block; max-width: 100%; }
+.food-art svg { display: block; width: 100%; }
+.shop-item > .jp { font-weight: 700; font-size: 1.12rem; }
+.shop-count { margin-top: 8px; gap: 4px; width: min(140px,100%); }
+.shop-step { font-size: 1.1rem; width: 42px; height: 40px; padding: 0; background: var(--panel); }
+.shop-pay { flex-wrap: wrap; }
+.shop-primary { padding: 11px 18px; background: var(--shop-ink); border-color: #65948a; font-weight: 600; color: #fff8eb; }
+.shop-mode { background: var(--panel); margin-top: 8px; padding: 6px 10px; font-size: .82rem; color: var(--ink2); }
+.shop-status:empty { display: none; }
+.shop-status { background: var(--warn-soft); border-radius: 8px; padding: 10px; font-size: .91rem; }
+.shop-answer { text-align: left; padding: 13px; font-size: 1.05rem; line-height: 2; }
+.shop-retry { border-color: var(--bad); background: var(--bad-soft); }
+.shop-receipt { background: var(--paper); border: 1px dashed var(--line2); padding: 14px; border-radius: 6px; display: grid; gap: 6px; }
+.shop-total { border-top: 1px dashed var(--line2); margin-top: 5px; padding-top: 8px; font-size: .85rem; text-align: right; }
+.shop-finale { display: grid; border-radius: 10px; background: var(--ok-soft); padding: 14px; font-size: .93rem; }
+.shop-plate { justify-content: start; }
+.shop-plate .food-art { width: 95px; flex-shrink: 0; }
+.shop-chips, .bag-list { display: flex; gap: 8px; flex-wrap: wrap; }
+.shop-chip { padding: 10px; font-size: 1rem; }
+.shop-line { background: var(--paper); border: 1px dashed var(--line2); border-radius: 8px; padding: 14px; line-height: 2; color: var(--ink2); }
+.bag-list > div { flex: 1; background: var(--paper); border-radius: 8px; padding: 8px 2px; text-align: center; font-size: .8rem; }
+.bag-list .food-art { margin: auto; width: 76px; }
+.shop-book .travel-list { max-height: 54dvh; }
+@media (min-width: 1080px) {
+  .shop-grid:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .shop-head { padding: 12px 13px 20px; }
+  .shop-body { padding: 14px 12px 8px; gap: 8px; }
+  .shop-grid { gap: 7px; }
+  .shop-grid button:not(.shop-step), .shop-item { padding: 8px 4px; font-size: .94rem; }
+  .drinks .shop-item > .jp { font-size: .86rem; }
+  .drinks .shop-item small { font-size: .75rem; }
+  .shop-item .food-art { width: 92px; }
+  .shop-grid:has(> :nth-child(4)) .food-art { width: 72px; }
+  .shop-primary { padding-inline: 12px; }
+  .shop-step { width: 38px; }
+  .shop-head b { font-size: 1.32rem; }
+  .shop-head small { font-size: .72rem; }
+  button.shop-wallet { padding: 7px 9px; }
+}
+
 .mission-heading { scroll-margin-top: 80px; }
 .mission-heading:not(:empty) { padding: 18px 20px; border-radius: var(--r); color: #fffdf3; background: #1c4943; }
 .mission-heading .kicker { color: #ffdc77; }

@@ -834,3 +834,106 @@ scenario("澪的回信可重选、重听和备份，路线独立且不代替完�
   await page.waitForFunction(() => document.title.startsWith("u021"));
   assert.equal(await story.count(), 0);
 });
+
+scenario("商店街六站实走，预算不足可改午餐，手账跟随备份且分餐不重复消耗", async page => {
+  await page.route("https://**/*", r => r.abort());
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 320, height: 740 });
+  page.setDefaultTimeout(3500);
+  const shop = page.locator(".market");
+  const visit = async n => {
+    const id = "u0" + n;
+    await page.goto("/#/unit/" + id, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(id => document.title.startsWith(id) && document.querySelector(".market"), id);
+    assert.equal(await page.evaluate(() => document.body.scrollWidth), 320);
+    assert.equal(await page.locator(".dialogue").first().locator(".zh:visible").count(), 0);
+  };
+  const click = selector => shop.locator(selector).click();
+  const tile = i => shop.locator(".shop-item").nth(i).click();
+  const receipt = async balance => {
+    await shop.locator(".shop-receipt").waitFor();
+    assert.ok((await shop.locator(".shop-wallet").innerText()).includes(balance));
+  };
+  const choose = async line => {
+    const replies = shop.locator(".shop-answer");
+    const options = await replies.evaluateAll(nodes => nodes.map(n => {
+      const copy = n.cloneNode(true);
+      copy.querySelectorAll("rt").forEach(r => r.remove());
+      return copy.textContent;
+    }));
+    assert.ok(options.includes(line), JSON.stringify(options));
+    await replies.nth(options.indexOf(line)).click();
+  };
+  const assemble = async () => {
+    for (const i of [3, 1, 4, 0, 2]) await shop.locator(".shop-chip").nth(i).click();
+    await click(".shop-primary");
+  };
+  await visit(21);
+  assert.match(await shop.locator(".shop-wallet").innerText(), /1,600/);
+  await shop.locator(".shop-grid button").last().click();
+  await shop.locator(".shop-step").first().waitFor();
+  assert.equal(await shop.locator(".shop-hint[open]").count(), 1);
+  for (const name of ["增加面包", "增加蛋糕", "增加蛋糕"]) await shop.getByRole("button", { name }).click();
+  await click(".shop-primary");
+  await choose("パンを二つ、ケーキを一つください。");
+  assert.match(await shop.innerText(), /没有扣款/);
+  await choose("パンを一つ、ケーキを二つください。");
+  await receipt("¥960");
+  await visit(22);
+  await tile(1); await tile(3); await click(".shop-primary");
+  await choose("ラーメンを食べたいです。ジュースが欲しいです。");
+  await receipt("¥240");
+  await visit(23);
+  assert.match(await shop.innerText(), /拉面/);
+  await tile(0);
+  await choose("魚が好きです。肉はあまり食べません。");
+  await receipt("¥240");
+  await visit(24);
+  await tile(0);
+  assert.match(await shop.innerText(), /少花/);
+  await tile(1);
+  await choose("りんごはみかんより高いです。みかんのほうが安いです。");
+  await receipt("¥160");
+  await visit(25);
+  await tile(0);
+  assert.ok(await shop.locator(".drinks, .drinks .shop-item").evaluateAll(items =>
+    items.length === 4 && items.every(e => e.scrollWidth <= e.clientWidth + 1)));
+  await tile(2);
+  assert.match(await shop.innerText(), /还差 ¥20/);
+  await click(".shop-wallet");
+  await click('dialog a[href="#/unit/u022"]');
+  await shop.getByText("修改选择").click();
+  await tile(0); await tile(2); await click(".shop-primary");
+  await choose("カレーを食べたいです。水が欲しいです。");
+  await receipt("¥380");
+  await visit(25);
+  await tile(0); await tile(2);
+  await choose("コーヒーです。飲み物の中で冷たいお茶が一番好きです。");
+  await receipt("¥200");
+  await visit(26);
+  await assemble();
+  await receipt("¥200");
+  await shop.getByText("再练一次").click();
+  await assemble();
+  await receipt("¥200");
+  await shop.locator(".shop-finale").waitFor();
+  const saved = await page.evaluate(async () => {
+    const s = await import("/assets/storage/backup.js");
+    const text = await s.exportProgress();
+    await s.clearProgress();
+    await s.importProgress(text);
+    return JSON.parse(await s.exportProgress());
+  });
+  assert.equal(saved.units.length, 1);
+  assert.equal(saved.cards.length, 0);
+  assert.equal(saved.units[0].orders.u026, "split");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await receipt("¥200");
+  await click(".shop-wallet");
+  assert.match(await shop.locator(".bag-list").innerText(), /蛋糕 ×1/);
+  assert.equal(await shop.locator("article").count(), 6);
+  await page.keyboard.press("Escape");
+  await page.goto("/#/unit/u027");
+  await page.waitForFunction(() => document.title.startsWith("u027"));
+  assert.equal(await shop.count(), 0);
+});

@@ -185,3 +185,38 @@ test("第一幕 21 站的日语回信、七处跨课选择和两条路线各自�
   assert.deepEqual(branches, ids.filter(id => journey[id].first.replies.every(r => !r.retry)));
   for (const bad of [[], { u021: 1 }, { u002: 2 }, { "u001-b": "0" }]) assert.ok(!validNotes(bad));
 });
+
+test("第二幕商店街按小票重新结算，改单、分蛋糕、跳课和备份不会虚增消费", async () => {
+  const { ledger, order, changeOrder, options, validOrders, budget } = await import("../site/assets/domain/market.js");
+  const { validTrip } = await import("../site/assets/storage/market.js");
+  assert.equal(budget, 1600);
+  for (const [id, choices] of Object.entries(options)) {
+    for (const choice of choices) {
+      const row = order(id, choice);
+      assert.ok(row.line && row.reply && row.hint && Number.isInteger(row.cost));
+      assert.notEqual(row.wrong, row.line);
+    }
+  }
+  const first = changeOrder({}, "u021", "bread");
+  const changed = changeOrder(first, "u021", "cake");
+  assert.equal(ledger(first).balance, 1100);
+  assert.equal(ledger(changed).balance, 960);
+  assert.deepEqual(changeOrder(changed, "u021", "cake"), changed);
+  const lunch = changeOrder(changed, "u022", "ramen.juice");
+  const fruit = changeOrder(lunch, "u024", "orange");
+  assert.throws(() => changeOrder(fruit, "u025", "coffee.cold"), /还差 ¥20/);
+  assert.equal(ledger(fruit).balance, 160);
+  const less = changeOrder(fruit, "u022", "curry.water");
+  const tea = changeOrder(less, "u025", "coffee.tea");
+  assert.equal(ledger(tea).balance, 130);
+  const shared = changeOrder(tea, "u026", "split");
+  assert.deepEqual(ledger(shared).bag, { bread: 1, cake: 1, orange: 1 });
+  assert.deepEqual(changeOrder(shared, "u026", "split"), shared);
+  assert.equal(ledger(changeOrder(shared, "u021", "bread")).bag.cake, 0);
+  assert.throws(() => changeOrder({}, "u026", "split"), /没有蛋糕/);
+  assert.equal(ledger(changeOrder({}, "u026", "sample")).balance, budget);
+  assert.ok(validTrip({ mode: "guide", orders: shared }));
+  assert.ok(!validTrip({ mode: "invalid", orders: shared }));
+  for (const bad of [[], null, { price: -10 }, { u026: "split" }, { u022: "water" },
+    { u024: "apple" }, { ...fruit, u025: "coffee.tea" }]) assert.ok(!validOrders(bad));
+});

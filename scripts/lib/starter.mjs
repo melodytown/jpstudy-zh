@@ -176,7 +176,7 @@ export function planStarter(words, items, lessons, chapters) {
     });
     for (const gid of grammar) if (!lookup.has(gid)) throw Error(id + " 语法冲突 " + gid);
     newWordIds.forEach(id => learned.add(id));
-    if (chapter.mission) {
+    if (chapter.mission || lesson.roles) {
       if (lesson.roles?.length !== 2 || !lesson.chunks?.length || !lesson.signs?.length || dialogue.length % 2) {
         throw Error(id + " 缺少角色、场景材料、完整对话或排序练习");
       }

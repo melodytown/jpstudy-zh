@@ -14,6 +14,8 @@ import { progressForUnit, ensureUnitCards, saveScore, markTask } from "./domain/
 import { PASS_SCORE } from "./domain/exercise.js";
 import { runExercises } from "./exercises.js";
 import { posLabel } from "./chinese.js";
+import { shops } from "./domain/market.js";
+import { marketScene } from "./components/market.js";
 import { mioScene } from "./components/mio.js";
 import { kanaGrid } from "./kana.js";
 
@@ -266,7 +268,7 @@ function dialogueBox(lines, roles = false, speakers = null) {
 
 function starterLesson(view, unit, chapter, st, signal) {
   const lesson = unit.lesson;
-  if (lesson.signs) view.append(signBoard(lesson));
+  if (lesson.signs && !Object.hasOwn(shops, unit.id)) view.append(signBoard(lesson));
   view.append(secTitle(1, "情境对话", "会話"), dialogueBox(unit.sentences.slice(0, lesson.turns), true, lesson.roles),
     secTitle(2, "从对话学表达", "表現"),
     el("div", { class: "card grammar-box" }, el("p", {}, lesson.tip),
@@ -424,7 +426,7 @@ export async function render(view, { id = "u001", signal, updateDue, summary } =
     getJSON("data/index.json"),
     progressForUnit(id, summary),
     getJSON("data/curriculum-stages.json"),
-    mioScene(id, signal),
+    Object.hasOwn(shops, id) ? marketScene(id, signal) : mioScene(id, signal),
   ]);
   const pos = index.findIndex((u) => u.id === id);
   const prev = index[pos - 1];
