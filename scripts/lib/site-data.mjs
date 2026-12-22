@@ -131,7 +131,7 @@ export function buildSiteData(source) {
   files.set("grammar.json", grammarList);
   files.set("listening.json", listeningItems);
   if (phrases) files.set("phrases.json", phrases);
-  const challenges = chapters ? buildChapterChallenges(source.stages, unitMap, phrases) : [];
+  const challenges = chapters ? buildChapterChallenges(source.stages, unitMap, phrases, source.missions) : [];
   if (chapters) files.set("challenges.json", challenges);
 
   const report = {

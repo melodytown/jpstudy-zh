@@ -113,8 +113,8 @@ export function buildKanaUnit(kana, hashSeed, shuffleWith) {
   }
 
   // 4) 音节拼读：点假名块拼成音节词（乱序撞原序就强制轮转，避免送分题）
-  const SPELL = [["か", "た"], ["さ", "か", "な"], ["た", "ま", "ご"], ["ね", "こ"]];
-  const WORD = { かた: "kata（形）", さかな: "sakana（魚）", たまご: "tamago（卵）", ねこ: "neko（猫）" };
+  const SPELL = [["え", "き"], ["バ", "ス"], ["ト", "イ", "レ"], ["ホ", "テ", "ル"]];
+  const WORD = { えき: "eki（车站）", バス: "basu（公交车）", トイレ: "toire（洗手间）", ホテル: "hoteru（酒店）" };
   SPELL.forEach((chars, i) => {
     const answer = chars.join("");
     let words = shuffleWith(hashSeed(`u000|sp|${i}`), chars);
@@ -127,12 +127,14 @@ export function buildKanaUnit(kana, hashSeed, shuffleWith) {
 
   return {
     id: "u000", index: 0, level: "N5", stage: 1, kind: "kana",
-    title: "ひらがな入門",
+    title: "从假名读到站牌",
+    caption: "到站了 · 先按拍子读",
+    signs: [["←", "バス", "ばす", "公交车"], ["↑", "トイレ", "といれ", "洗手间"], ["→", "ホテル", "ほてる", "酒店"]],
     goals: [
       { t: "清音 46 字", d: "あ〜ん，按行/段表掌握发音坐标（か行 = k + あ段〜お段）" },
       { t: "濁音・半濁音 25 字", d: "が/ざ/だ/ば 行与 ぱ 行，理解「两点/一圈 = 变音」" },
       { t: "拗音 33 个", d: "きゃ・しゃ・ちゃ… 小写ゃゅょ 组合发音" },
-      { t: "平片对照", d: "あ↔ア 同源对照记忆，两套假名同步掌握" },
+      { t: "在站牌上认片假名", d: "ば・す → バ・ス，と・い・れ → ト・イ・レ，ほ・て・る → ホ・テ・ル。每个圆点隔开一拍。" },
     ],
     tips: [
       { ic: "あ", t: "元音 a・i・u・e・o", d: "所有假名 = 辅音 + 元音，行定辅音、段定元音（这就是行/段表的意义）" },

@@ -30,8 +30,8 @@ export async function render(view, { id = "c01", signal, updateDue, summary } = 
   const { stage, chapter } = ctx;
   const nextCtx = allChapters[pos + 1];
   const prevCtx = allChapters[pos - 1];
-  let record = chapter.challenge;
-  let stamped = !!record?.passed;
+  const record = chapter.challenge;
+  const stamped = !!record?.passed;
 
   document.title = `御朱印挑战 · ${chapter.title}`;
   view.textContent = "";
@@ -59,27 +59,40 @@ export async function render(view, { id = "c01", signal, updateDue, summary } = 
     ),
   );
 
-  if (chapter.left > 0) {
-    view.append(el("div", { class: "intro" },
-      `本篇还有 ${chapter.left} 课未学完；你可以继续学完再来，也可以现在直接挑战情景综合验收。通关后将点亮「${ch.stamp}」字御朱印并自动盖上今日打卡印章。`));
-  }
-
-  const banner = el("div");
+  const banner = el("div", { "aria-live": "polite" });
   const host = el("div");
+  const primary = { title: ch.mission, brief: ch.brief, drills: ch.drills };
+  const rounds = ch.alternate ? [primary, ch.alternate] : [primary];
+  let attempt = record?.attempts ?? 0;
+  const story = el("div", { class: "mission-heading" });
+  const intro = el("div", { class: "card" });
   const history = record ? `　·　历史最高 ${record.best}%（已挑战 ${record.attempts} 次）` : "";
-  const intro = el("div", { class: "card" },
-    el("div", { class: "row" },
-      el("div", {},
-        el("div", {}, `综合题组：情境判断 / 听音选义 / 场景短语 / 词义配对 / 开口输出（共 ${ch.drills.length} 题）`),
-        el("div", { class: "dim small" }, `达标线 ${PASS_SCORE}% · 通关自动计入今日朱印打卡${history}`)),
-      el("div", { class: "spacer" }),
-      el("button", { class: "primary", onclick: () => {
-        intro.remove();
-        runExercises(host, ch.drills, { signal, onFinish });
-      } }, stamped ? "再次挑战" : "开始验收"),
-    ),
-  );
-  view.append(banner, intro, host);
+  function describeRound() {
+    const round = rounds[attempt % rounds.length];
+    if (ch.mission) story.replaceChildren(
+      el("div", { class: "kicker" }, "第一幕　／　故事 " + (attempt % rounds.length + 1) + " · 共 2 则"),
+      el("h2", {}, round.title),
+      el("div", {}, round.brief));
+    return round;
+  }
+  function start() {
+    if (signal?.aborted) return;
+    intro.remove();
+    banner.replaceChildren();
+    const round = describeRound();
+    attempt++;
+    runExercises(host, round.drills, { signal, onFinish, onRetry: start });
+    if (ch.mission) story.scrollIntoView({ block: "start" });
+  }
+  describeRound();
+  intro.append(el("div", { class: "row" },
+    el("div", {},
+      el("div", {}, ch.mission ? "听留言、读线索、拼句接话，最后自己写一句。"
+        : `综合题组：情境判断 / 听音选义 / 场景短语 / 词义配对 / 开口输出（共 ${ch.drills.length} 题）`),
+      el("div", { class: "dim small" }, chapter.left ? "可提前挑战。通过后自动打卡。" : "通过后自动打卡。", history)),
+    el("div", { class: "spacer" }),
+    el("button", { class: "primary", onclick: start }, stamped ? "再次挑战" : "开始验收")));
+  view.append(story, intro, host, banner);
 
   view.append(el("div", { class: "foot-nav" },
     prevCtx ? el("a", { href: "#/challenge/" + prevCtx.chapter.id }, `← ${prevCtx.chapter.id.slice(1)} ${prevCtx.chapter.title}`) : el("span", {}),
@@ -88,6 +101,7 @@ export async function render(view, { id = "c01", signal, updateDue, summary } = 
   ));
 
   async function onFinish(pct) {
+    const finishedAttempt = attempt;
     let saved;
     try {
       saved = await saveChallengeScore(chapter.id, pct);
@@ -95,10 +109,9 @@ export async function render(view, { id = "c01", signal, updateDue, summary } = 
       if (!signal?.aborted) toast("本次验收成绩未能保存");
       return;
     }
-    if (signal?.aborted) return;
-    record = saved;
-    if (saved.passed) {
-      stamped = true;
+    if (signal?.aborted || finishedAttempt !== attempt) return;
+    if (saved.passedThisTime) {
+      seal.setAttribute("aria-label", "已点亮御朱印");
       seal.classList.add("lit", "pop");
       seal.querySelector(".goshuin-sub").textContent = "済";
       statusBadge.className = "badge ok";
@@ -121,8 +134,13 @@ export async function render(view, { id = "c01", signal, updateDue, summary } = 
         ),
       ));
     } else {
-      statusBadge.textContent = `最高 ${saved.best}%（需 ≥${PASS_SCORE}%）`;
-      toast(`本次 ${pct}%，达到 ${PASS_SCORE}% 即可点亮御朱印`);
+      statusBadge.textContent = saved.passed
+        ? `✓ 御朱印已点亮 · 最高 ${saved.best}%` : `最高 ${saved.best}%（需 ≥${PASS_SCORE}%）`;
+      const msg = saved.passed
+        ? `本次 ${pct}%，未达标。已获得的「${ch.stamp}」印保留。`
+        : `本次 ${pct}%，达到 ${PASS_SCORE}% 即可点亮御朱印。`;
+      banner.replaceChildren(el("div", { class: "card" }, msg));
+      toast(msg);
     }
     updateDue?.();
   }

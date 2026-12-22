@@ -181,6 +181,14 @@ test("V2 发行数据覆盖九幕、26 篇与全词表，语法按配额匀散�
       const dialogue = sentences.slice(0, lesson.turns);
       assert.ok(dialogue.every(s => s.src === "dialogue" && s.zh && s.ruby.map(r => r[0]).join("") === s.ja));
       if (n <= 10) assert.equal(sentences.length, lesson.turns);
+      if (n <= 20) {
+        assert.equal(new Set(lesson.roles).size, 2, u.id);
+        assert.ok(lesson.roles.includes("你") && lesson.turns % 2 === 0, u.id);
+        assert.ok(lesson.signs.length >= 2 && (lesson.model || lesson.swap?.answers.length), u.id);
+        const target = lesson.chunks.join("");
+        assert.ok(dialogue.some(s => s.ja === target), u.id);
+        assert.ok(drills.some(d => d.type === "order" && d.answer === target), u.id);
+      }
       const core = words.filter(w => w.inDialogue);
       if (u.level === "N5") assert.ok(core.length >= 2 && core.every(w => dialogue.some(s => s.ja === w.ex[0].ja)), u.id);
       else assert.ok(core.every(w => dialogue.some(s => s.ja === w.ex[0].ja)), u.id);
@@ -257,6 +265,34 @@ test("能力护照处理跳课和全程完成，推定进度不计入语法或�
     ["u002", { done: true, passed: true, known: 1 }]]);
   const [n5] = examProgress({ index, prog });
   assert.deepEqual([n5.known, n5.covered, n5.passed, n5.grammar], [21, 2, 1, 81]);
+});
+
+test("第一幕从假名拼读过渡到四个故事，32 步都有线索并覆盖每课", () => {
+  const read = file => JSON.parse(fs.readFileSync(new URL("../site/data/" + file + ".json", import.meta.url)));
+  const kana = read("units/u000");
+  assert.deepEqual(kana.drills.filter(d => d.type === "order").map(d => d.answer), ["えき", "バス", "トイレ", "ホテル"]);
+  const chapters = read("challenges").slice(0, 2);
+  assert.deepEqual(chapters.map(c => c.chapterId), ["c01", "c02"]);
+  const covered = new Set();
+  for (const chapter of chapters) {
+    assert.notEqual(chapter.mission, chapter.alternate.title);
+    const [first, last] = chapter.unitRange;
+    for (const { brief, drills } of [chapter, chapter.alternate]) {
+      assert.ok(brief && drills.length === 8);
+      assert.equal(drills.filter(d => d.type === "listen").length, 2);
+      assert.deepEqual(drills.slice(-2).map(d => d.type), ["order", "zh2ja"]);
+      for (const d of drills) {
+        assert.ok(d.place && d.reviewTitle && (d.type === "listen" ? d.text && d.hint : d.clue));
+        assert.ok(d.unitId >= first && d.unitId <= last);
+        covered.add(d.unitId);
+        if (d.options) {
+          assert.ok(d.why && d.options.includes(d.answer));
+          assert.equal(new Set(d.options).size, 3);
+        }
+      }
+    }
+  }
+  assert.equal(covered.size, 21);
 });
 
 test("26 篇御朱印通关挑战覆盖全篇章且题组规范，目标路线统计准确", async () => {

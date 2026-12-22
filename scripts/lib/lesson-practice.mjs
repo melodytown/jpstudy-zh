@@ -1,3 +1,4 @@
+import { parseRuby } from "./starter.mjs";
 import { hashSeed, shuffleWith } from "./site-drills.mjs";
 
 // 标题跟随本课实际教的表达。巩固课换一个语境，重新使用上一课的句型。
@@ -57,6 +58,12 @@ export function dialogueDrills(unit, words) {
   drills.push({ type: "particle", typeLabel: "接一句", prompt: ask.ja, zh: "你要回答「" + reply.zh + "」",
     instruction: "选出对应的日语回答", answer: reply.ja, why: reply.zh,
     options: shuffleWith(seed, [...new Set([reply.ja, ...lines.map(l => l.ja)])].slice(0, 4)) });
+  if (unit.lesson.chunks) {
+    const drill = scramble(unit.lesson.chunks, seed);
+    const sample = lines.find(l => l.ja === drill.answer);
+    if (!sample) throw Error(unit.id + " 排序练习与对话不符");
+    drills.push({ ...drill, zh: sample.zh });
+  }
   const used = new Set(lines.flatMap(l => l.wordIds));
   const pairs = [];
   for (const w of [...words].sort((a, b) => Number(used.has(b.id)) - Number(used.has(a.id)))) {
@@ -73,6 +80,44 @@ export function dialogueDrills(unit, words) {
   return drills;
 }
 
+function scramble(chunks, seed) {
+  const words = shuffleWith(seed, chunks);
+  if (words.join("") === chunks.join("")) words.push(words.shift());
+  return { type: "order", words, answer: chunks.join("") };
+}
+
+// 一幕每篇两条固定故事线。每个步骤自带线索，错题可以回到对应课。
+function missionRound(round, chapter, unitMap) {
+  const { title, brief, steps } = round;
+  const [start, end] = chapter.unitRange;
+  if (!title || !brief || steps?.length !== 8 || !steps.at(-1).model) {
+    throw Error(chapter.id + " 挑战缺少八步任务或结尾表达");
+  }
+  const drills = steps.map((step, i) => {
+    const { unitId, place, prompt, clue, audio, answer, wrong, why, chunks, model } = step;
+    const ref = unitMap.get(unitId);
+    const error = () => { throw Error(title + " 第 " + (i + 1) + " 步配置不正确"); };
+    if (!place || !prompt || !(audio || clue) || unitId < start || unitId > end || (!ref && unitId !== "u000")) error();
+    const context = { place, clue, unitId, reviewTitle: ref?.lesson?.title ?? "从假名读到站牌" };
+    const seed = hashSeed(title + i);
+    if (model) {
+      if (i !== steps.length - 1 || !clue) error();
+      const { ja, ruby } = parseRuby(model);
+      return { ...context, type: "zh2ja", typeLabel: "独立表达", zh: prompt, ja, ruby };
+    }
+    if (chunks) {
+      if (!clue || chunks.length < 3) error();
+      return { ...context, ...scramble(chunks, seed), typeLabel: "拼句回应", zh: prompt };
+    }
+    if (!answer || !why || wrong?.length !== 2 || new Set([answer, ...wrong]).size !== 3) error();
+    const choices = { ...context, why, answer, options: shuffleWith(seed, [answer, ...wrong]) };
+    return audio
+      ? { ...choices, type: "listen", typeLabel: "听取线索", text: audio, hint: prompt }
+      : { ...choices, type: "particle", typeLabel: "现场判断", prompt, instruction: "根据上方线索选择" };
+  });
+  return { title, brief, drills };
+}
+
 function pickSpread(items, count, seed) {
   if (items.length <= count) return items.slice();
   const rotated = shuffleWith(seed, items);
@@ -85,7 +130,7 @@ function drillKey(d) {
 }
 
 // 为全部 26 个篇章生成 6–8 题情景综合验收（御朱印通关挑战），完全确定性。
-export function buildChapterChallenges(stages, unitMap, phrases) {
+export function buildChapterChallenges(stages, unitMap, phrases, missions) {
   const allCats = phrases?.phraseCats ?? [];
   const allCleanPhrases = allCats.flatMap(c => c.items ?? [])
     .filter(it => it.ja && it.zh && !/[_…]{2,}/.test(it.ja));
@@ -101,6 +146,21 @@ export function buildChapterChallenges(stages, unitMap, phrases) {
         if (n === 0) continue;
         const u = unitMap.get("u" + String(n).padStart(3, "0"));
         if (u) units.push(u);
+      }
+
+      const meta = {
+        chapterId: chapter.id, stageId: stage.id, stageOrder: stage.order, stageName: stage.name,
+        title: chapter.title, scene: chapter.scene, stamp: chapter.stamp ?? stage.stamp,
+        level: stage.jlptMap.primary, unitRange: chapter.unitRange,
+      };
+      if (chapter.mission) {
+        const source = missions?.[chapter.id];
+        if (source?.length !== 2 || source[0].title !== chapter.mission || source[0].title === source[1].title) {
+          throw Error(chapter.id + " 缺少配套挑战");
+        }
+        const [first, alternate] = source.map(r => missionRound(r, chapter, unitMap));
+        challenges.push({ ...meta, mission: first.title, brief: first.brief, drills: first.drills, alternate });
+        continue;
       }
 
       const used = new Set();
@@ -183,18 +243,7 @@ export function buildChapterChallenges(stages, unitMap, phrases) {
         }
       }
 
-      challenges.push({
-        chapterId: chapter.id,
-        stageId: stage.id,
-        stageOrder: stage.order,
-        stageName: stage.name,
-        title: chapter.title,
-        scene: chapter.scene,
-        stamp: chapter.stamp ?? stage.stamp,
-        level: stage.jlptMap.primary,
-        unitRange: chapter.unitRange,
-        drills,
-      });
+      challenges.push({ ...meta, drills });
     }
   }
   return challenges;

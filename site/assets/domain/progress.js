@@ -60,13 +60,14 @@ export async function saveChallengeScore(chapterId, pct) {
     prev.attempts = (prev.attempts ?? 0) + 1;
     prev.lastScore = pct;
     prev.best = Math.max(prev.best ?? 0, pct);
-    prev.passed = !!(wasPassed || pct >= PASS_SCORE);
+    const passedThisTime = pct >= PASS_SCORE;
+    prev.passed = wasPassed || passedThisTime;
     prev.at = now.toISOString();
     const newlyStamped = prev.passed && !wasPassed;
     if (prev.passed && !prev.stampedAt) prev.stampedAt = prev.at;
     tx.put("units", prev);
-    const checkedIn = prev.passed ? (await checkin(tx, true, now)).created : false;
-    return { ...prev, newlyStamped, checkedIn };
+    const checkedIn = passedThisTime ? (await checkin(tx, true, now)).created : false;
+    return { ...prev, passedThisTime, newlyStamped, checkedIn };
   });
 }
 

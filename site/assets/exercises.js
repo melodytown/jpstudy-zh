@@ -9,10 +9,10 @@ import { posLabel } from "./chinese.js";
 
 /**
  * @param {HTMLElement} container
- * @param {Array<{type:string, typeLabel?:string}>} source
- * @param {{onFinish?: (score:number) => void, signal?: AbortSignal}} [options]
+ * @param {Array<{type:string, typeLabel?:string, place?:string, clue?:string, unitId?:string, reviewTitle?:string}>} source
+ * @param {{onFinish?: (score:number) => void, onRetry?: () => void, signal?: AbortSignal}} [options]
  */
-export function runExercises(container, source, { onFinish, signal } = {}) {
+export function runExercises(container, source, { onFinish, onRetry, signal } = {}) {
   if (signal?.aborted) return;
   // 保留两组内部的原始顺序，不修改缓存的课程数据。
   const drills = orderDrills(source);
@@ -54,6 +54,12 @@ export function runExercises(container, source, { onFinish, signal } = {}) {
       el("span", { class: "badge" }, `${i + 1} / ${drills.length}`),
       el("span", { class: "badge" }, d.typeLabel ?? TYPE_LABEL[d.type] ?? d.type),
       previous));
+    if (d.place) {
+      card.classList.add("mission-step");
+      card.append(el("div", { class: "mission-clue" },
+        el("div", { class: "kicker" }, "第 " + (i + 1) + " 站 · " + d.place),
+        d.clue ? el("div", { class: "mission-note" }, d.clue) : null));
+    }
     stage.append(card);
 
     // 反馈动画结束前旧按钮仍在页面上，同一道题只允许推进一次。
@@ -94,14 +100,21 @@ export function runExercises(container, source, { onFinish, signal } = {}) {
     const verdict = pct >= 90 ? "优秀！" : pct >= PASS_SCORE ? "通过！" : "未达标，再来一组";
     stage.textContent = "";
     const card = el("div", { class: "card ex-result" });
+    const missed = drills.filter((d, k) => d.place && d.unitId && !results[k]);
     card.append(
       el("div", { class: "big" }, `${pct}%`),
       el("div", {}, verdict),
       el("div", { class: "dim small" }, `答对 ${correct} / ${total} 题 · 达标线 ${PASS_SCORE}%`),
       el("div", { class: "row", style: "margin-top:14px;justify-content:center" },
-        el("button", { onclick: () => runExercises(container, drills, { onFinish, signal }) }, "再来一组"),
+        el("button", { onclick: onRetry ?? (() => runExercises(container, drills, { onFinish, signal })) },
+          onRetry && drills[0]?.place ? "换个故事再挑战" : "再来一组"),
       ),
     );
+    if (missed.length) {
+      card.append(el("div", { class: "mission-review" }, el("b", {}, "回到没答对的场景"),
+        missed.map(d => el("a", { href: "#/unit/" + d.unitId },
+          d.place + " · " + d.unitId.slice(1) + " " + d.reviewTitle + " →"))));
+    }
     stage.append(card);
     onFinish?.(pct);
   }
@@ -189,6 +202,7 @@ const RENDERERS = {
     reveal.addEventListener("click", () => {
       reveal.disabled = true; ta.disabled = true;
       const ans = el("div", { class: "sentence" }, el("div", { class: "ja jp" }, rubySpan(d.ruby, "ja")));
+      if (d.place) ans.append(el("button", { class: "ghost small", onclick: () => speak(d.ja) }, "▶ 听示范"));
       card.append(ans);
       const self = el("div", { class: "row", style: "margin-top:10px" },
         el("button", { class: "primary" }, "✓ 我写对了"),
@@ -222,7 +236,7 @@ const RENDERERS = {
       if (!built) { toast("先把词排进句子里"); return; }
       const ok = built === d.answer;
       check.disabled = true;
-      bank.querySelectorAll("button").forEach((b) => (b.disabled = true));
+      card.querySelectorAll(".word-chip").forEach((b) => (b.disabled = true));
       finishRow(card, d, done, { ok, label: `正确语序：${d.answer}` });
     });
   },
@@ -300,6 +314,10 @@ const RENDERERS = {
     play.addEventListener("click", () => speak(d.text));
     promptBox(card, play, el("div", { class: "dim small" },
       d.hint ?? "听一遍，选出你听到的句子的意思（可重复播放）"));
+    if (d.place) {
+      card.append(el("details", { class: "mission-aid" }, el("summary", {}, "听不清？查看日文原句"),
+        el("p", { class: "jp" }, d.text)));
+    }
     const timer = setTimeout(() => { if (card.isConnected) speak(d.text); }, 350);
     const opts = el("div", { class: "opts" });
     for (const o of d.options) {
@@ -310,7 +328,7 @@ const RENDERERS = {
         const ok = o === d.answer;
         b.classList.add(ok ? "right" : "wrong");
         if (!ok) [...opts.children].find((x) => x.textContent === d.answer)?.classList.add("right");
-        finishRow(card, d, done, { ok, label: `${d.label ?? "原句"}：${d.text}` });
+        finishRow(card, d, done, { ok, why: d.why, label: d.place ? `正确答案：${d.answer}` : `${d.label ?? "原句"}：${d.text}` });
       });
       opts.append(b);
     }

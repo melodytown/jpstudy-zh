@@ -18,6 +18,8 @@ export function readSource(root) {
     && (!wanted || Object.hasOwn(wanted, e.name))).map(e => e.name));
   const source = {
     stages: read("content/curriculum-stages.json").stages,
+    missions: fs.existsSync(path.join(root, "content/first-act-missions.json"))
+      ? read("content/first-act-missions.json") : undefined,
     words: read("data/words.json", deBold), units: read("data/units.json", deBold),
     grammar: read("data/grammar.json", deBold), grammarZh: read("content/grammar-zh.json"),
     examplesZh: read("content/grammar-examples-zh.json"), phrases: read("content/phrases.json"), media,

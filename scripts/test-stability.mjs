@@ -201,7 +201,7 @@ scenario("断网导致 JSON 加载失败，恢复后可再次请求", async (pag
   assert.equal(await load(), "u000");
 });
 
-scenario("刚安装完就断网，主屏入口及七份基础数据都可用", async (page, context) => {
+scenario("刚安装完就断网，主屏入口及八份基础数据都可用", async (page, context) => {
   await page.evaluate(async () => {
     await navigator.serviceWorker.register("/sw.js");
     await navigator.serviceWorker.ready;
@@ -211,7 +211,7 @@ scenario("刚安装完就断网，主屏入口及七份基础数据都可用", a
   });
   await context.setOffline(true);
   const missing = await page.evaluate(async () => {
-    const names = ["index", "words-lite", "grammar", "phrases", "kana", "listening", "curriculum-stages"];
+    const names = ["index", "words-lite", "grammar", "phrases", "kana", "listening", "curriculum-stages", "challenges"];
     const failed = [];
     for (const name of names) {
       try { await (await fetch("/data/" + name + ".json")).json(); }
@@ -427,7 +427,7 @@ scenario("手机只显示 JLPT 等级，重新进入情境对话时默认遮住�
   assert.doesNotMatch(await page.locator(".passport").innerText(), otherLevels);
   assert.doesNotMatch(await page.locator(".map-card").innerText(), otherLevels);
   await page.goto("/#/units");
-  const badges = page.locator(".phase-head .badge");
+  const badges = page.locator(".phase-head .badge:not(.goal-end-badge):not(.goshuin-badge)");
   await badges.first().waitFor();
   assert.equal(await badges.count(), 9);
   assert.equal(await badges.first().innerText(), "≈ N5 启蒙");
@@ -701,3 +701,74 @@ scenario("旧版同号记录不套用，已学词推算进度，补卡不覆盖�
   assert.deepEqual(result, [true, { known: 19, inferred: false, done: false },
     { known: 20, inferred: true, done: true }, 1, true, true, true]);
 });
+
+scenario("接话时可以只看中文提示，逐句揭晓，换角色后重新遮住", async page => {
+  await page.route("https://**/*", r => r.abort());
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/#/unit/u011", { waitUntil: "domcontentloaded" });
+  const box = page.locator(".role-dialogue");
+  await box.getByText("我来接话").click();
+  assert.equal(await box.locator(".your-turn .jp:visible, .zh:visible").count(), 0);
+  await box.getByRole("button", { name: "显示中文", exact: true }).click();
+  assert.equal(await box.locator(".your-turn .zh:visible").count(), 2);
+  assert.equal(await box.locator(".jp:visible").count(), 2);
+  await box.locator(".turn-reveal:visible").first().click();
+  assert.equal(await box.locator(".jp:visible").count(), 3);
+  await box.getByText("扮演澪").click();
+  assert.equal(await box.locator(".your-turn.a").count(), 2);
+  await box.getByText("看原文").click();
+  assert.equal(await box.locator(".jp:visible").count(), 4);
+  assert.equal(await page.evaluate(() => document.body.scrollWidth), 320);
+});
+
+for (const id of ["c01", "c02"]) {
+  scenario(id + " 通关后次日换故事，失利保留印章、回看错题且不打卡", async page => {
+    await page.route("https://**/*", r => r.abort());
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.clock.setFixedTime(new Date("2026-01-10T12:00:00Z"));
+    await page.goto("/#/challenge/" + id, { waitUntil: "domcontentloaded" });
+    const c = await page.evaluate(async id =>
+      (await (await fetch("/data/challenges.json")).json()).find(c => c.chapterId === id), id);
+    const click = text => page.getByText(text, { exact: true }).click({ timeout: 4000 });
+    await click("开始验收");
+    for (const [round, data] of [c, c.alternate].entries()) {
+      if (round) {
+        await page.clock.setFixedTime(new Date("2026-01-11T12:00:00Z"));
+        await click("换个故事再挑战");
+      }
+      for (const d of data.drills) {
+        await page.locator(".mission-clue .kicker").filter({ hasText: d.place }).waitFor({ timeout: 4000 });
+        assert.equal(await page.evaluate(() => document.body.scrollWidth), 360);
+        if (d.options) {
+          const choice = round ? d.options.find(o => o !== d.answer) : d.answer;
+          await page.locator(".opts").getByText(choice, { exact: true }).click({ timeout: 4000 });
+        } else if (d.type === "order") {
+          let rest = d.answer;
+          while (rest) {
+            const word = d.words.find(w => rest.startsWith(w));
+            assert.ok(word);
+            await page.locator(".word-chip-bank").getByText(word, { exact: true }).first().click();
+            rest = rest.slice(word.length);
+          }
+          await click("检查");
+        } else {
+          await page.locator("textarea").fill(d.ja);
+          await click("看答案");
+          await click("✓ 我写对了");
+        }
+        await click("下一题 →");
+      }
+      if (!round) await page.locator(".goshuin-win").waitFor({ timeout: 4000 });
+    }
+    await page.getByText(/本次 25%.*保留/).first().waitFor({ timeout: 4000 });
+    assert.equal(await page.locator(".goshuin-win").count(), 0);
+    assert.deepEqual(await page.locator(".mission-review a").evaluateAll(links => links.map(a => a.hash)),
+      c.alternate.drills.slice(0, 6).map(d => "#/unit/" + d.unitId));
+    const state = await page.evaluate(async id => {
+      const { passed, best, lastScore } = await (await import("/assets/domain/progress.js")).challengeForChapter(id);
+      const { today, total } = await (await import("/assets/domain/checkin.js")).checkinState();
+      return { passed, best, lastScore, today, total };
+    }, id);
+    assert.deepEqual(state, { passed: true, best: 100, lastScore: 25, today: false, total: 1 });
+  });
+}

@@ -53,7 +53,7 @@ function appendFooter(view, prev, completeBtn, next) {
 function appendPractice(view, unit, st, { signal, updateDue }) {
   const topics = unit.kind === "kana"
     ? "听音选假名 / 平片配对 / 音节拼读"
-    : unit.lesson ? "情境判断 / 听懂回答 / 对话接续 / 配对 / 跟读 / 中译日" : "读懂语境 / 活用 / 助词 / 排序 / 配对 / 听音 / 跟读 / 中译日";
+    : unit.lesson ? (unit.lesson.chunks ? "拼句 / " : "") + "情境判断 / 听懂回答 / 对话接续 / 配对 / 跟读 / 中译日" : "读懂语境 / 活用 / 助词 / 排序 / 配对 / 听音 / 跟读 / 中译日";
   const history = st.best != null ? `　·　历史最好 ${st.best}%（${st.attempts} 次）` : "";
   const host = el("div");
   const intro = el("div", { class: "card" },
@@ -104,10 +104,9 @@ async function renderKana(view, unit, { prev, next, done, st, signal, updateDue,
     el("span", { class: "badge" }, "假名 104"),
   ));
   view.append(el("div", { class: "intro" },
-    "学习平假名与片假名的认读与发音，为正式课程打基础。",
-    `学完你将能做到：见假名能读、听发音能写；练习 ≥${PASS_SCORE}% 达标。`));
+    "刚到车站，先从三块招牌开始。听一遍，按拍子跟读，再用下面的五十音图找到对应的假名。"));
 
-  view.append(phrasePack(chapter));
+  if (unit.signs) view.append(signBoard(unit));
 
   // —— 1. 学习目标 ——
   view.append(secTitle(1, "学习目标", "めあて"));
@@ -161,6 +160,7 @@ async function renderKana(view, unit, { prev, next, done, st, signal, updateDue,
         el("div", { class: "dim small", style: "margin-top:2px" }, t.d)),
     ))));
 
+  view.append(phrasePack(chapter));
   view.append(secTitle(5, "生活任务", "チャレンジ"));
   appendTask(view, unit, chapter, st, signal);
 
@@ -178,10 +178,10 @@ async function renderKana(view, unit, { prev, next, done, st, signal, updateDue,
   appendFooter(view, prev, completeBtn, next);
 }
 
-function signBoard({ signs, caption }) {
-  return el("div", { class: "station-signs", style: `--sign-count:${signs.length}` },
+function signBoard({ signs, caption, layout = "" }) {
+  return el("div", { class: `station-signs ${layout}`, style: `--sign-count:${signs.length}` },
     el("div", { class: "sign-caption" }, caption + "　·　点按听读音"),
-    signs.map(([arrow, word, kana, zh]) => el("button", { class: "station-sign", onclick: () => speak(word) },
+    signs.map(([arrow, word, kana, zh]) => el("button", { class: "station-sign", onclick: () => speak(kana) },
       el("span", { class: "direction" }, arrow),
       el("span", { class: "jp" }, word, kana === word ? null : el("small", {}, kana)),
       el("span", {}, zh))));
@@ -216,7 +216,7 @@ function starterVocabulary(unit) {
       wordGroup("拓展词汇", extra)) : null].filter(Boolean);
 }
 
-function dialogueBox(lines, roles = false) {
+function dialogueBox(lines, roles = false, speakers = null) {
   const dialog = el("div", { class: "dialogue card" });
   if (roles) {
     dialog.classList.add("hide-translation");
@@ -224,18 +224,42 @@ function dialogueBox(lines, roles = false) {
       const hidden = dialog.classList.toggle("hide-translation");
       toggle.textContent = hidden ? "显示中文" : "遮住中文";
     } }, "显示中文");
-    dialog.append(el("div", { class: "row" }, "先听一遍，再和同伴交换角色。", toggle));
+    dialog.append(el("div", { class: "row" }, speakers
+      ? el("button", { class: "ghost small", onclick: () => speak(lines.map(s => s.ja).join(" ")) }, "▶ 听完整对话")
+      : "先听一遍，再和同伴交换角色。", toggle));
+  }
+  if (speakers) {
+    dialog.classList.add("role-dialogue");
+    const choose = el("div", { class: "row role-choice", "aria-label": "选择对话角色", role: "group" });
+    const note = el("div", { class: "small dim", "aria-live": "polite" });
+    function selectRole(role) {
+      [...choose.children].forEach((b, i) => b.setAttribute("aria-pressed", String(role === i - 1)));
+      dialog.querySelectorAll(".dline").forEach((line, k) => {
+        line.classList.toggle("your-turn", k % 2 === role);
+      });
+      note.textContent = role < 0 ? "选一个角色，试着接下一句。" : "先看情境，试着接话。可以打开中文提示，说完再核对日文。";
+    }
+    ["看原文", ...speakers.map(name => name === "你" ? "我来接话" : "扮演" + name)].forEach((label, i) =>
+      choose.append(el("button", { class: "small", onclick: () => selectRole(i - 1) },
+        label)));
+    dialog.append(choose, note);
+    selectRole(-1);
   }
   lines.forEach((s, k) => {
-    dialog.append(el("div", { class: `dline ${k % 2 ? "b" : "a"}` },
-      el("span", { class: "sp" }, roles ? (k % 2 ? "乙" : "甲") : String(k + 1).padStart(2, "0")),
-      el("span", {},
+    const line = el("div", { class: `dline ${k % 2 ? "b" : "a"}` },
+      el("span", { class: "sp" }, speakers?.[k % 2] ?? (roles ? (k % 2 ? "乙" : "甲") : String(k + 1).padStart(2, "0"))),
+      el("span", { class: "line-body" },
         el("span", { class: "jp" }, rubySpan(s.ruby, "ja")),
         el("span", { class: "zh" }, s.zh),
         el("span", { class: "row", style: "margin-top:4px" },
           s.audio ? audioBtn(s.audio) : el("button", { class: "play", title: "朗读", onclick: () => speak(s.ja) }, "🗣"),
           slowButton(s.ja),
-          s.src === "tatoeba" ? el("span", { class: "badge" }, "Tatoeba") : null))));
+          s.src === "tatoeba" ? el("span", { class: "badge" }, "Tatoeba") : null)));
+    if (speakers) line.append(el("span", { class: "turn-prompt" },
+      el("span", { class: "zh" }, s.zh),
+      el("button", { class: "turn-reveal ghost small",
+        onclick: () => line.classList.remove("your-turn") }, "轮到你了 · 核对原句")));
+    dialog.append(line);
   });
   return dialog;
 }
@@ -243,7 +267,7 @@ function dialogueBox(lines, roles = false) {
 function starterLesson(view, unit, chapter, st, signal) {
   const lesson = unit.lesson;
   if (lesson.signs) view.append(signBoard(lesson));
-  view.append(secTitle(1, "情境对话", "会話"), dialogueBox(unit.sentences.slice(0, lesson.turns), true),
+  view.append(secTitle(1, "情境对话", "会話"), dialogueBox(unit.sentences.slice(0, lesson.turns), true, lesson.roles),
     secTitle(2, "从对话学表达", "表現"),
     el("div", { class: "card grammar-box" }, el("p", {}, lesson.tip),
       el("div", { class: "row" }, unit.grammar.map(g =>
@@ -373,6 +397,13 @@ function appendTask(view, unit, chapter, st, signal) {
       : el("p", {}, unit.lesson?.task ?? chapter.lifeTasks[(unit.index - Number(chapter.unitRange[0].slice(1))) % chapter.lifeTasks.length]),
   );
   if (unit.lesson?.swap) taskBox.append(signChallenge(unit.lesson));
+  if (unit.lesson?.model) {
+    const model = unit.lesson.model;
+    taskBox.append(el("details", { class: "task-model" },
+      el("summary", {}, "说完再核对 · 参考说法"),
+      el("p", { class: "jp" }, model),
+      el("button", { class: "ghost small", onclick: () => speak(model) }, "▶ 听示范"), slowButton(model)));
+  }
   const taskBtn = el("button", { class: "ghost" }, st.taskDone ? "✓ 已打卡" : "☐ 我完成了");
   if (st.taskDone) taskBtn.disabled = true;
   taskBtn.addEventListener("click", async () => {
@@ -437,6 +468,12 @@ export async function render(view, { id = "u001", signal, updateDue, summary } =
   if (unit.lesson) starterLesson(view, unit, chapter, st, signal);
   else regularLesson(view, unit, chapter, st, signal, index, pos);
   appendPractice(view, unit, st, { signal, updateDue });
+  if (chapter.mission && chapter.unitRange[1] === id) {
+    view.append(el("a", { class: "chapter-challenge mission-entry", href: "#/challenge/" + chapter.id },
+      el("span", { class: "goshuin-seal mini jp" }, chapter.stamp),
+      el("div", { class: "cc-body" }, el("b", {}, "篇末挑战 · " + chapter.mission),
+        el("div", { class: "dim small" }, "带上刚学的表达，完成 8 步现场任务 →"))));
+  }
 
   // —— 底部导航 ——
   const completeBtn = el("button", { class: "ghost" },

@@ -104,7 +104,7 @@ export function dialogueReader(words, levels = ["N5"]) {
   };
 }
 
-export function dialogueLine({ ja: marked, zh }, read) {
+export function parseRuby(marked) {
   const ruby = [];
   let end = 0;
   for (const m of marked.matchAll(/([一-龥々]+)\[([ぁ-ゖ]+)\]/g)) {
@@ -113,8 +113,13 @@ export function dialogueLine({ ja: marked, zh }, read) {
     end = m.index + m[0].length;
   }
   if (end < marked.length) ruby.push([marked.slice(end), null]);
-  if (!zh || ruby.some(([s, r]) => !r && /[一-龥々\[\]]/.test(s))) throw Error("对话缺少注音或译文 " + marked);
-  const ja = ruby.map(([s]) => s).join("");
+  if (ruby.some(([s, r]) => !r && /[一-龥々\[\]]/.test(s))) throw Error("日文缺少注音 " + marked);
+  return { ja: ruby.map(([s]) => s).join(""), ruby };
+}
+
+export function dialogueLine({ ja: marked, zh }, read) {
+  if (!zh) throw Error("对话缺少译文 " + marked);
+  const { ja, ruby } = parseRuby(marked);
   const toks = read(ja).filter(t => t.kind === "word");
   return { ja, ruby, zh, src: "dialogue", audio: null, len: [...ja].length,
     wordIds: [...new Set(toks.map(t => t.id))] };
@@ -154,6 +159,7 @@ export function planStarter(words, items, lessons, chapters) {
   const pool = words.filter(w => w.level === "N5");
   const lookup = new Map(items.map(g => [g.id, g]));
   const read = dialogueReader(words);
+  const learned = new Set();
   const units = lessons.map(({ id, grammar, words: names, dialogue, ...lesson }, i) => {
     const index = i + 1;
     const chapter = chapters.get(index).chapter;
@@ -169,6 +175,15 @@ export function planStarter(words, items, lessons, chapters) {
       return pool.splice(pos, 1)[0].id;
     });
     for (const gid of grammar) if (!lookup.has(gid)) throw Error(id + " 语法冲突 " + gid);
+    newWordIds.forEach(id => learned.add(id));
+    if (chapter.mission) {
+      if (lesson.roles?.length !== 2 || !lesson.chunks?.length || !lesson.signs?.length || dialogue.length % 2) {
+        throw Error(id + " 缺少角色、场景材料、完整对话或排序练习");
+      }
+      for (const sentence of lesson.swap?.answers ?? [lesson.model]) {
+        if (!sentence || read(sentence).some(t => !learned.has(t.id))) throw Error(id + " 口语任务缺失或含未教词");
+      }
+    }
     const sentences = dialogue.map(s => dialogueLine(s, read));
     return { id, index, level: "N5", stage: 1, chapterId: chapter.id, grammar,
       grammarPatterns: grammar.map(gid => lookup.get(gid).pattern), newWordIds,

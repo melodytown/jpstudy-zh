@@ -110,10 +110,10 @@ export async function render(view, { id, signal, summary } = {}) {
         const challengeCard = el("div", { class: `chapter-challenge${c.stamped ? " lit" : ""}` },
           el("span", { class: `goshuin-seal mini jp${c.stamped ? " lit" : ""}` }, c.stamp),
           el("div", { class: "cc-body" },
-            el("b", {}, `御朱印通关挑战 · ${c.scene}`),
+            el("b", {}, `御朱印通关挑战 · ${c.mission ?? c.scene}`),
             el("div", { class: "dim small" }, c.stamped
               ? `已点亮「${c.stamp}」字御朱印 · 最高 ${c.challenge.best}%`
-              : "8 题情景综合验收，≥70% 点亮本篇御朱印并自动打卡")),
+              : c.mission ? "8 步剧情任务 · 再次挑战可体验另一段故事" : "8 题情景综合验收，≥70% 点亮本篇御朱印并自动打卡")),
           el("a", { class: c.stamped ? "btn" : "btn primary", href: "#/challenge/" + c.id },
             c.stamped ? "再次挑战" : "开始挑战 →"));
         const details = el("details", { class: "chapter" },
