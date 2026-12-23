@@ -1249,6 +1249,84 @@ label.inline select { flex: 1 1 200px; min-width: 0; max-width: 100%; }
 }
 
 
+/* 第四至七天 · 海岸与旅记 */
+.rail.coast { --rail-blue: #225658; }
+.coast .rail-morning { margin: 0; border-radius: 0; }
+.coast .rail-art svg { background: #eedab6; }
+.coast summary { color: var(--accent); cursor: pointer; }
+.coast .rail-record summary { padding-block: 5px; }
+.weather-strip { display: grid; grid-template-columns: 1fr 1fr; border-radius: 10px; overflow: hidden; }
+.weather-strip > div { padding: 18px 10px; text-align: center; font-size: 1.15rem; font-weight: bold; color: #573720; background: #ffe2aa; }
+.weather-strip > div + div { background: #b9dce4; color: #153f52; }
+.weather-strip .small { font-weight: normal; color: inherit; margin-top: 6px; }
+.trip-list { display: grid; border: 1px dashed var(--line2); padding: 6px 15px; background: var(--paper); border-radius: 8px; }
+.trip-list > div { padding: 9px 0; }
+.trip-list > div + div { border-top: 1px dotted var(--line2); }
+.trip-list .done { color: var(--ok); }
+.trip-album { scroll-margin-top: 75px; }
+.trip-album .food-art { margin-inline: auto; }
+.trip-album .rail-art { margin-bottom: 10px; }
+.album-page { padding: 0 0 4px; border-top: 1px solid var(--line); }
+.album-page > summary { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--ink); }
+.album-page > summary::before { content: "▸"; color: var(--accent); }
+.album-page[open] > summary::before { content: "▾"; }
+.album-page > summary small { margin-left: auto; white-space: nowrap; color: var(--ink2); }
+.album-page article summary, .album-diary summary { padding: 2px 0; }
+.album-diary { padding: 8px 12px; background: var(--ok-soft); border-radius: 9px; margin-block: 8px; }
+.album-page > .dim { margin-bottom: 5px; }
+.album-page > a { display: block; padding: 6px 0; }
+
+/* 第三天 · 机场线 */
+.rail {
+  --rail-blue: #174659;
+  margin: 16px 0 10px; overflow: hidden; border: 1px solid var(--line);
+  background: var(--panel); border-radius: var(--r); box-shadow: var(--shadow);
+}
+.rail-head, .rail-call, .rail-ticket, .rail-key, .rail-cue {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.rail-head { padding: 13px 18px; background: var(--rail-blue); color: #fff7e6; border-bottom: 4px solid #eba34f; }
+.rail-head h3 { color: inherit; margin: 2px 0 0; font-size: 1.34rem; }
+.rail-head small { color: #fee2ac; font-size: .81rem; }
+.rail-track { display: flex; align-items: center; gap: 12px; background: linear-gradient(#d7eee8,#d7eee8) center/100% 2px no-repeat; }
+.rail-track i { display: block; border: 2px solid #d7eee8; border-radius: 50%; width: 10px; height: 10px; background: var(--rail-blue); }
+.rail-track i.here { background: #ffb963; outline: 2px solid #ffb963; outline-offset: 2px; border-color: #ffb963; }
+.rail-body, .rail-area, .rail-answers, .rail-record, .rail-journal article { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; }
+.rail-body { padding: 15px 18px; }
+.rail-art { border-radius: 10px; overflow: hidden; background: #fbf4dd; }
+.rail-art svg { display: block; width: 100%; max-height: 260px; }
+.rail-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+.rail-pair > * { align-content: center; text-align: center; min-height: 48px; font-size: .96rem; padding: 9px 6px; text-wrap: balance; }
+.rail-pair small, .rail-cue .shop-voice { display: block; }
+.rail-pair small { font-size: .79rem; color: var(--ink2); }
+.rail-area .shop-answer { padding: 10px 13px; }
+.rail-cue, .rail-call, .rail-morning { padding: 11px 13px; background: var(--panel2); border-radius: 10px; }
+.rail-cue { justify-content: start; align-items: start; }
+.rail .mio-face { width: 48px; height: 48px; flex-shrink: 0; margin: 0; }
+.rail-morning { margin: 14px 0; }
+.rail-audio { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--panel2); padding: 10px; border-radius: 9px; }
+.rail-audio details[open] { flex-basis: 100%; }
+.rail-audio summary { padding-block: 5px; font-size: .9rem; }
+.rail-audio summary, .rail-cue summary, .rail-journal summary { cursor: pointer; color: var(--accent); }
+.rail-primary { background: var(--rail-blue); color: #fff8eb; border: 1px solid #608499; font-weight: 600; }
+.rail-journal { border-top: 1px dashed var(--line2); padding: 0 18px; font-size: .9rem; }
+.rail-journal summary { padding: 11px 0; }
+.rail-journal[open] { padding-bottom: 14px; }
+.rail-record, .rail-journal article { border-radius: 9px; padding: 11px 12px; background: var(--ok-soft); gap: 4px; }
+.rail-journal article { margin-bottom: 9px; background: var(--paper); }
+.rail-ticket { background: #ffeac6; color: #513326; padding: 12px 16px; border-inline: 3px dotted #b68248; border-radius: 5px; }
+.rail-ticket b { display: block; font-size: 1.14rem; }
+.rail-ticket small { color: #745138; font-size: .78rem; }
+.rail-key { align-self: center; justify-self: center; width: min(225px,100%); padding: 18px; background: #285856; color: #fff0c6; border-radius: 10px; border-left: 10px solid #cc9759; }
+.rail-key b { font-size: 1.4rem; letter-spacing: .1em; }
+@media (max-width: 420px) {
+  .rail-body, .rail-head { padding: 12px; }
+  .rail-cue, .rail-call { gap: 8px; padding: 10px; }
+  .rail-cue .mio-face { width: 38px; height: 38px; }
+  .rail-track { gap: 8px; }
+  .rail-pair > * { font-size: .9rem; }
+}
+
 /* 第二幕 · 商店街。招牌、手绘菜单、随身小票共用一套柜台。 */
 .market {
   --shop-ink: #214d47;
@@ -1259,6 +1337,24 @@ label.inline select { flex: 1 1 200px; min-width: 0; max-width: 100%; }
   overflow: hidden;
   box-shadow: var(--shadow);
 }
+.market.day-2 { --shop-ink: #384762; }
+.day-2 button.shop-wallet { background: #28344a; }
+.day-2 .shop-head b { letter-spacing: .07em; }
+.day-2 .shop-wallet { flex-shrink: 0; }
+.tea-room { overflow: hidden; border-radius: 9px; }
+.tea-room svg { display: block; width: 100%; }
+.shop-receipt .tea-room { margin-bottom: 6px; }
+.slip { background: var(--paper); border-block: 1px dashed var(--line2); padding-block: 6px; }
+.slip .food-art { width: 66px; }
+.day-2 .shop-grid button.shop-item { min-height: 62px; }
+.day-2 .shop-grid .shop-item[aria-pressed="true"]::after { width: 18px; line-height: 18px; right: 3px; top: 3px; }
+.day-2 .shop-receipt { grid-template-columns: minmax(0, 1fr); }
+.day-2 .shop-receipt .food-art { margin-inline: auto; }
+.shop-book .row { flex-wrap: wrap; }
+.tea-stamp { color: var(--accent); padding: 1px 5px; border: 3px double currentColor; border-radius: 5px; transform: rotate(-6deg); font-weight: 700; }
+.postcard-reply { background: var(--panel2); padding: 10px; border-radius: 10px; }
+.postcard-reply .shop-voice { display: block; }
+.postcard-reply .mio-face { width: 44px; height: 44px; }
 .shop-head, .shop-pay, .shop-prompt, .shop-letter, .shop-plate, .shop-count {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
 }

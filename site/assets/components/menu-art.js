@@ -21,7 +21,48 @@ const cake = `<path fill="#d18a43" d="M19 30H99V60L19 65Z"/><path d="M19 39L99 3
   <path d="M57 25Q53 6 67 6Q80 5 79 22Q65 32 57 25" fill="#d74336"/>
   <path d="M59 11l-6-4 10 1 5-7 2 6 9-1-5 6" fill="#437d4b"/>
   <path d="M62 17l2 2m6-4 2 2m-4 4 1 2" stroke="#ffd190" stroke-width="2"/>`;
+function shirt(red) {
+  const cloth = red ? "#b54738" : "#fffcf0";
+  const shade = red ? "#872e2b" : "#cebc9f";
+  return `<path d="M61 16V10c10-8-4-12-5-4M61 12L20 28H100Z" fill="none" stroke="#836241" stroke-width="2"/>
+    <path d="M44 12L24 19L10 43L27 52L35 40V76H85V40L93 52L110 43L96 19L76 12Z" fill="${cloth}" stroke="${shade}" stroke-width="1.5"/>
+    <path d="M45 12L60 26L75 12L69 7H51Z" fill="${shade}"/>
+    <path d="M60 26L50 7L42 13L48 30L60 26L72 30L78 13L70 7Z" fill="${cloth}" stroke="${shade}" stroke-width="1.5"/>
+    <path d="M60 26V76M67 35H80V45L73 49L67 45Z" stroke="${shade}" fill="none"/>
+    <path d="M59 31v39" stroke="${red ? "#ffefc4" : "#966039"}" stroke-width="3" stroke-linecap="round" stroke-dasharray=".1 10"/>`;
+}
+
+const extras = {
+  red: shirt(true), white: shirt(false),
+  shoes: '<path d="M14 19q19 7 29-6l27 27q9 15-4 16H14Q6 41 14 19" fill="#a24635"/><path d="M9 49H72V57H9Z" fill="#e2c59f"/><path d="M47 39q18 8 29-7l28 26q10 15-2 16H44Q39 57 47 39" fill="#435c70"/><path d="M43 68H109V75H43Z" fill="#dec196"/><path d="M49 22l-9 8m17 0-9 8m33 5-9 8m18-1-9 8" stroke="#ffefd6" stroke-width="4"/>',
+  box: '<path d="M12 25L51 8L108 21V60L70 75L12 60" fill="#bf8248"/><path d="M12 25L70 40L108 21L51 8Z" fill="#f7d799"/><path d="M70 40L108 21V60L70 75Z" fill="#986032"/><path d="M32 17L88 31V46" stroke="#e2af63" stroke-width="12" fill="none"/>',
+  slip: '<path d="M34 6H86V74L77 69L69 74L60 69L51 74L43 69L34 74Z" stroke="#baa585" stroke-width="2" fill="#fff6df"/><path d="M44 18H76M44 28H61M65 28H76M44 36H61M65 36H76M44 49H76" stroke="#927457" stroke-width="3"/><circle cx="66" cy="55" r="10" fill="none" stroke="#c2543d" stroke-width="3"/>',
+};
+
+export function teaRoom(garden) {
+  return `<svg viewBox="0 0 360 120" role="img" aria-label="${garden ? "庭院旁的榻榻米座位" : "窗边的榻榻米座位"}">
+    <rect width="360" height="120" fill="#654437"/>
+    <path d="M0 0H360V80H0Z" fill="#edcf99"/>
+    <path d="M68 9H316V76H68Z" fill="${garden ? "#afd3bd" : "#ffe5ac"}"/>
+    <circle cx="245" cy="33" r="19" fill="#fff6ca"/>
+    <path d="M68 55Q109 15 156 47Q180 10 248 52Q293 21 316 43V76H68" fill="#94ac80"/>
+    <path d="M68 61Q133 30 194 66Q240 43 316 52V78H68" fill="#547f67"/>
+    <path d="M283 77L292 36L276 21M287 58L308 41" stroke="#66513d" stroke-width="5" fill="none"/>
+    <g fill="${garden ? "#396b50" : "#cb7145"}"><circle cx="284" cy="19" r="17"/><circle cx="306" cy="30" r="16"/><circle cx="265" cy="32" r="13"/></g>
+    <path d="M68 8H317V79H68ZM127 8V79M190 8V79M253 8V79M68 44H317" stroke="#76503b" stroke-width="4" fill="none"/>
+    <path d="M0 4H360M0 80H360M20 0V80M344 0V80" stroke="#56382c" stroke-width="8"/>
+    <path d="M0 84H360V120H0" fill="#e3c88d"/>
+    <path d="M0 102H360M95 84L50 120M265 84L310 120M180 84V120" stroke="#ac8b56" stroke-width="2"/>
+    <path d="M93 104H155L145 117H74ZM205 104H267L286 117H215Z" fill="#386163"/>
+    <path d="M108 87H252L265 100H95Z" fill="#ad6337"/><path d="M95 102H265M113 103V111M247 103V111" stroke="#623e2c" stroke-width="5"/>
+    <path d="M130 82h14l-2 10h-10zm86 0h14l-2 10h-10z" fill="#f9eac8"/>
+    <path d="M43 5V28" stroke="#402d29" stroke-width="2"/><ellipse cx="43" cy="38" rx="14" ry="19" fill="#b6432e"/>
+    <path d="M32 30h22M31 39h24M32 48h22" stroke="#ee9060" stroke-width="2"/>
+  </svg>`;
+}
+
 const art = {
+  ...extras,
   bread: plate + `<path d="M18 45Q9 29 39 18Q88-1 102 26Q114 49 69 59Q26 70 18 45" fill="#ba5f26"/>
     <path d="M18 41Q9 27 43 14Q85 0 101 22Q110 40 69 53Q29 64 18 41" fill="#ec9a42"/>
     <path d="M29 21Q41 17 52 45Q39 41 29 21M48 12Q62 10 72 37Q55 32 48 12M68 9Q81 5 91 30Q80 27 68 9" fill="#ffe0a1"/>`,

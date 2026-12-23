@@ -186,6 +186,68 @@ test("第一幕 21 站的日语回信、七处跨课选择和两条路线各自�
   for (const bad of [[], { u021: 1 }, { u002: 2 }, { "u001-b": "0" }]) assert.ok(!validNotes(bad));
 });
 
+test("海岸行程允许跳课，不允许把上一站的选择或非法金额混入旅记", async () => {
+  const { coastStops, shirtInPhoto, photoScene } = await import("../site/assets/domain/coast.js");
+  const { validJourney } = await import("../site/assets/domain/rail.js");
+  for (const [id, item] of Object.entries(coastStops)) {
+    for (const [key, row] of Object.entries(item.choices)) {
+      assert.ok(validJourney({ [id]: key }));
+      assert.ok(row.label && row.line && row.zh);
+    }
+  }
+  for (const wrong of [{ u038: "sea" }, { u039: "red" }, { u041: "ticket" }, { u042: "bag" }, { u040: 0 }]) {
+    assert.ok(!validJourney(wrong));
+  }
+  assert.equal(photoScene({ u037: "hills" }), "hill");
+  assert.equal(photoScene({ u037: "hills", u038: "rain" }), "rain");
+  assert.equal(shirtInPhoto({ u029: "red", u030: "refund" }), null);
+  assert.equal(shirtInPhoto({ u029: "white", u030: "swap" }), "white");
+});
+
+test("第三天行程兼容跳课，备份只接受四站的有效选择", async () => {
+  const { stops, validJourney, nextMorning, boarding } = await import("../site/assets/domain/rail.js");
+  assert.deepEqual(Object.keys(stops), ["u032", "u033", "u034", "u035"]);
+  assert.ok(validJourney({}));
+  for (const [id, stop] of Object.entries(stops)) {
+    for (const key of Object.keys(stop.choices)) assert.ok(validJourney({ [id]: key }));
+  }
+  for (const bad of [[], null, { u035: "bus" }, { u034: "east" }, { u032: ["bus"] },
+    { u033: "constructor" }, { u036: "rest" }, { fare: 100 }]) assert.ok(!validJourney(bad));
+  assert.notEqual(nextMorning("rest"), nextMorning("dinner"));
+  assert.equal(nextMorning(undefined), "");
+  assert.equal(boarding.join("").replace(/\{([^|]+)\|[^}]+\}/g, "$1"), "電車に乗る前に、切符を買います。");
+});
+
+test("商店街分日记账，售后关联原小票，样衣和重练不能重复退款", async () => {
+  const { ledger, validOrders, changeOrder } = await import("../site/assets/domain/market.js");
+  const { validTrip } = await import("../site/assets/storage/market.js");
+  const morning = { u024: "orange", u027: "window", u028: "coffee" };
+  const demo = changeOrder(morning, "u030", "demo");
+  assert.equal(ledger(demo).balance, 1520);
+  assert.equal(ledger(demo, 2).balance, 2700);
+  const purchase = changeOrder(demo, "u029", "white");
+  assert.equal(purchase.u030, undefined);
+  assert.equal(ledger(purchase, 2).balance, 500);
+  assert.equal(ledger(purchase).bag.white, 1);
+  const refund = changeOrder(purchase, "u030", "refund");
+  assert.ok(validTrip({ mode: "solo", orders: refund }));
+  assert.equal(ledger(refund, 2).balance, 2700);
+  assert.equal(ledger(refund).bag.white, undefined);
+  assert.deepEqual(changeOrder(refund, "u030", "refund"), refund);
+  const exchange = changeOrder(refund, "u030", "swap");
+  assert.equal(ledger(exchange, 2).balance, 500);
+  assert.equal(ledger(exchange).bag.white, 1);
+  const newColor = changeOrder(refund, "u029", "red");
+  assert.equal(newColor.u030, undefined);
+  assert.equal(ledger(newColor, 2).balance, 500);
+  assert.deepEqual(ledger(newColor, 2).bag, { bread: 0, cake: 0, orange: 1, red: 1 });
+  assert.equal(ledger(newColor).receipts.length, 1);
+  assert.equal(ledger(newColor, 2).receipts.length, 3);
+  assert.throws(() => changeOrder(morning, "u030", "refund"), /小票/);
+  for (const bad of [{ u030: "swap" }, { u030: "refund" }, { ...purchase, u030: "demo" },
+    { u029: "blue" }, { u028: "water" }, { ...refund, balance: 3000 }]) assert.ok(!validOrders(bad));
+});
+
 test("第二幕商店街按小票重新结算，改单、分蛋糕、跳课和备份不会虚增消费", async () => {
   const { ledger, order, changeOrder, options, validOrders, budget } = await import("../site/assets/domain/market.js");
   const { validTrip } = await import("../site/assets/storage/market.js");

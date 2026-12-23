@@ -1,3 +1,5 @@
+import { RAIL_KEY } from "./rail.js";
+import { validJourney } from "../domain/rail.js";
 import { MARKET_KEY, validTrip } from "./market.js";
 import { JOURNAL_KEY, validNotes } from "./journal.js";
 import { idbTransaction } from "./database.js";
@@ -37,6 +39,7 @@ function validProgress(row) {
   if (typeof row?.id !== "string") return false;
   if (/^(?:(?:v2|dialogue):)?u\d{3,}$/.test(row.id)) return validTime(row.doneAt);
   if (!validTime(row.at) || row.doneAt != null) return false;
+  if (row.id === RAIL_KEY) return validJourney(row.entries);
   if (row.id === MARKET_KEY) return validTrip(row);
   if (row.id === JOURNAL_KEY) return validNotes(row.notes);
   if (row.id.startsWith(CHECKIN_PREFIX)) {

@@ -86,7 +86,7 @@ function scramble(chunks, seed) {
   return { type: "order", words, answer: chunks.join("") };
 }
 
-// 一幕每篇两条固定故事线。每个步骤自带线索，错题可以回到对应课。
+// 有手写任务的篇章各有两条故事线。每个步骤自带线索，错题可以回到对应课。
 function missionRound(round, chapter, unitMap) {
   const { title, brief, steps } = round;
   const [start, end] = chapter.unitRange;

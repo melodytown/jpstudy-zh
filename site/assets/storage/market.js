@@ -17,9 +17,13 @@ export async function readTrip() {
 }
 
 // 多个标签页也在写事务中取最新账本，避免用过期余额覆盖其他站点的订单。
-export function saveTrip({ mode = null, id = null, choice = null }) {
+export function saveTrip({ mode = null, id = null, choice = null, previous = null }) {
   return idbTransaction("units", "readwrite", async tx => {
     const prev = trip(await tx.get("units", MARKET_KEY));
+    if (previous && (id === "u029" || id === "u030") &&
+        (prev.orders.u029 !== previous.u029 || prev.orders.u030 !== previous.u030)) {
+      throw Error("小票已变化，请刷新页面后再试。");
+    }
     const orders = id ? changeOrder(prev.orders, id, choice) : prev.orders;
     const next = { mode: mode ?? prev.mode ?? "solo", orders };
     if (!validTrip(next)) throw Error("手账内容不正确。");

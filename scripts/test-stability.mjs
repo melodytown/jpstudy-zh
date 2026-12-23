@@ -721,7 +721,7 @@ scenario("接话时可以只看中文提示，逐句揭晓，换角色后重新�
   assert.equal(await page.evaluate(() => document.body.scrollWidth), 320);
 });
 
-for (const id of ["c01", "c02"]) {
+for (const id of ["c01", "c02", "c03", "c04"]) {
   scenario(id + " 通关后次日换故事，失利保留印章、回看错题且不打卡", async page => {
     await page.route("https://**/*", r => r.abort());
     await page.setViewportSize({ width: 360, height: 780 });
@@ -835,7 +835,228 @@ scenario("澪的回信可重选、重听和备份，路线独立且不代替完�
   assert.equal(await story.count(), 0);
 });
 
-scenario("商店街六站实走，预算不足可改午餐，手账跟随备份且分餐不重复消耗", async page => {
+scenario("海岸旅行六站串联天气、照片和返程任务，退房后重读七日旅记", async page => {
+  await page.route("https://**/*", r => r.abort());
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 320, height: 760 });
+  page.setDefaultTimeout(3500);
+  const scene = page.locator(".coast");
+  const area = scene.locator(".rail-area");
+  const visit = async n => {
+    const id = "u0" + n;
+    await page.goto("/#/unit/" + id, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(id => document.title.startsWith(id) && document.querySelector(".coast"), id);
+    assert.equal(await page.evaluate(() => document.body.scrollWidth), 320);
+    assert.equal(await page.locator(".dialogue .zh:visible").count(), 0);
+    assert.doesNotMatch(await scene.innerText(), /null|undefined/);
+  };
+  const pair = i => area.locator(".rail-pair button").nth(i).click();
+  const say = i => area.locator(".shop-answer").nth(i).click();
+  const saved = async pattern => {
+    await area.locator(".rail-record").waitFor();
+    assert.match(await area.locator(".rail-record").innerText(), pattern);
+    assert.equal(await page.evaluate(() => document.body.scrollWidth), 320);
+  };
+  const error = async expected => assert.match(await scene.locator(".shop-status").innerText(), expected);
+  await visit(41);
+  assert.match(await scene.innerText(), /0 \/ 7/);
+  await page.evaluate(async () => {
+    const { saveTrip } = await import("/assets/storage/market.js");
+    const { saveStop } = await import("/assets/storage/rail.js");
+    await saveTrip({ id: "u021", choice: "bread" });
+    await saveTrip({ id: "u029", choice: "red" });
+    await saveTrip({ id: "u031", choice: "garden" });
+    await saveStop("u034", "west");
+    await saveStop("u035", "rest");
+  });
+  await visit(36);
+  assert.match(await scene.innerText(), /昨晚睡得好吗/);
+  await say(0); await error(/经历|去过/);
+  await say(1);
+  await pair(1); await error(/泳/);
+  await pair(0); await pair(1); await say(0);
+  await saved(/看鸟/);
+  await visit(37);
+  assert.match(await scene.innerText(), /海鸟/);
+  await pair(1); await say(1);
+  const chip = i => area.locator(".shop-chip").nth(i).click();
+  await chip(1); await error(/同时/);
+  for (const index of [2, 0, 1]) await chip(index);
+  await area.locator(".rail-primary").click();
+  await saved(/山景/);
+  await visit(38);
+  assert.equal(await area.locator(".rail-audio .jp:visible").count(), 0);
+  await pair(1); await error(/下午/);
+  await pair(0); await pair(1);
+  await area.locator(".rail-primary").click(); await say(0);
+  await saved(/画廊/);
+  await visit(39);
+  assert.match(await area.innerText(), /红衬衫/);
+  assert.match(await area.getByRole("img").getAttribute("aria-label"), /雨窗/);
+  await pair(1); await say(1); await say(0); await error(/擅长/); await say(1);
+  await saved(/哥哥/);
+  await visit(40);
+  await pair(1); await say(0); await error(/打勾/); await say(1);
+  await saved(/待买票/);
+  await visit(41);
+  await pair(1); await error(/票/); await pair(0);
+  await pair(1); await say(1); await say(1);
+  assert.ok(await area.locator(".rail-pair button").last().isDisabled());
+  await pair(0); await say(0); await say(1); await error(/否定/); await say(0);
+  await saved(/找回/);
+  assert.match(await area.innerText(), /青叶车票、茶屋明信片、红衬衫、旅行照/);
+  assert.equal(await area.locator('a[href="#/challenge/c04"]').count(), 1);
+  await area.locator(".rail-primary").click();
+  assert.equal(await scene.locator(".trip-album[open] .album-page").count(), 7);
+  assert.match(await scene.locator(".trip-album").innerText(), /7 \/ 7/);
+  assert.equal(await scene.locator(".album-diary").count(), 7);
+  await scene.locator(".album-page > summary").last().click();
+  assert.equal(await scene.locator(".album-page[open] .album-diary").count(), 1);
+  const savedEntries = await page.evaluate(async () => {
+    const backup = await import("/assets/storage/backup.js");
+    const text = await backup.exportProgress();
+    await backup.clearProgress();
+    await backup.importProgress(text);
+    const { saveTrip } = await import("/assets/storage/market.js");
+    await saveTrip({ id: "u030", choice: "refund" });
+    const { saveStop } = await import("/assets/storage/rail.js");
+    await saveStop("u038", "hill");
+    return JSON.parse(await backup.exportProgress());
+  });
+  assert.equal(savedEntries.units.length, 2);
+  assert.equal(savedEntries.cards.length, 0);
+  await visit(39); await saved(/哥哥/);
+  assert.match(await area.getByRole("img").getAttribute("aria-label"), /山间/);
+  await visit(41); await saved(/找回/);
+  assert.doesNotMatch(await area.innerText(), /红衬衫/);
+});
+
+scenario("机场接驳、电话定位、换乘问路和旅馆选择可重练，备份后接续次日", async page => {
+  await page.route("https://**/*", r => r.abort());
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 320, height: 780 });
+  page.setDefaultTimeout(3500);
+  const rail = page.locator(".rail");
+  const body = rail.locator(".rail-area");
+  const width = async () => assert.equal(await page.evaluate(() => document.body.scrollWidth), 320);
+  const visit = async n => {
+    const id = "u0" + n;
+    await page.goto("/#/unit/" + id, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(id => document.title.startsWith(id) && document.querySelector(".rail"), id);
+    await width();
+    assert.equal(await page.locator(".dialogue .zh:visible").count(), 0);
+    assert.doesNotMatch(await rail.innerText(), /undefined|null/);
+  };
+  const tap = text => body.getByText(text, { exact: true }).click();
+  const pair = i => body.locator(".rail-pair button").nth(i).click();
+  const choose = async line => {
+    const answers = body.locator(".shop-answer");
+    const options = await answers.evaluateAll(nodes => nodes.map(n => {
+      const copy = n.cloneNode(true);
+      copy.querySelectorAll("rt").forEach(rt => rt.remove());
+      return copy.textContent;
+    }));
+    assert.ok(options.includes(line), JSON.stringify(options));
+    await answers.nth(options.indexOf(line)).click();
+  };
+  const message = async pattern => assert.match(await rail.locator(".shop-status").innerText(), pattern);
+  const saved = async pattern => {
+    await body.locator(".rail-record").waitFor();
+    assert.match(await body.locator(".rail-record").innerText(), pattern);
+    await width();
+  };
+  await visit(32);
+  await choose("はい、やっと着きました。");
+  await pair(0);
+  await choose("いいえ、乗りませんでした。");
+  await message(/坐了车/);
+  await choose("はい、乗りました。");
+  await saved(/接驳车/);
+  await visit(33);
+  assert.match(await rail.innerText(), /接驳车/);
+  await tap("接听");
+  assert.equal(await rail.locator(".rail-audio .jp:visible").count(), 0);
+  await tap("看日文");
+  assert.equal(await rail.locator(".rail-audio .jp:visible").count(), 1);
+  await pair(1);
+  await choose("店の前で待ちました。");
+  await message(/正在等/);
+  await choose("店の前で待っています。");
+  await choose("はい、一人で待っています。");
+  await saved(/店门口/);
+
+  await visit(34);
+  assert.match(await rail.innerText(), /从店门口/);
+  await pair(0);
+  await message(/换乘站/);
+  await pair(1);
+  await body.getByRole("button", { name: "¥240" }).click();
+  await message(/只能到中央/);
+  await body.getByRole("button", { name: "¥420" }).click();
+  const chip = i => body.locator(".shop-chip").nth(i).click();
+  for (const i of [4, 1, 3, 2, 0]) await chip(i);
+  await tap("确认上车");
+  await message(/重排/);
+  await tap("退回一块");
+  await tap("退回一块");
+  await chip(0);
+  await chip(2);
+  await tap("确认上车");
+  await tap("看日文");
+  assert.equal(await body.locator(".rail-audio details[open]").count(), 1);
+  await width();
+  await pair(0);
+  await message(/中央换车/);
+  await pair(1);
+  await pair(1);
+  await choose("すみません。バスはいくらですか。");
+  await message(/问价钱/);
+  await choose("すみません。ホテルはどちらですか。");
+  assert.match(await rail.innerText(), /站员/);
+  await pair(0);
+  await choose("電車を降りてから、西の出口から歩きます。");
+  await saved(/青叶西口/);
+  await visit(35);
+  assert.match(await body.innerText(), /从青叶站西口/);
+  const unlock = async () => {
+    await choose("うん、着いたよ。");
+    await tap("503 室");
+    await message(/305/);
+    await tap("305 室");
+    await body.locator(".rail-primary").click();
+    assert.equal(await body.locator('svg[aria-label*="旅行箱已放"]').count(), 1);
+  };
+  await unlock();
+  await pair(0);
+  await choose("荷物を置いた後で、ちょっと寝たいです。");
+  await saved(/先睡/);
+  await tap("再练一次");
+  await unlock();
+  await pair(1);
+  await choose("荷物を置いた後で、食事に行きます。");
+  await saved(/出门吃饭/);
+  const backup = await page.evaluate(async () => {
+    const store = await import("/assets/storage/backup.js");
+    const text = await store.exportProgress();
+    await store.clearProgress();
+    await store.importProgress(text);
+    return JSON.parse(await store.exportProgress());
+  });
+  assert.deepEqual(backup.cards, []);
+  assert.equal(backup.units.length, 1);
+  assert.deepEqual(backup.units[0].entries, { u032: "bus", u033: "shop", u034: "west", u035: "dinner" });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await saved(/出门吃饭/);
+  await rail.locator(".rail-journal summary").click();
+  assert.equal(await rail.locator("article").count(), 4);
+  assert.equal(await rail.locator(".rail-journal .rail-ticket").count(), 1);
+  await width();
+  await body.locator('a[href="#/unit/u036"]').click();
+  await page.locator(".rail-morning").waitFor();
+  assert.match(await page.locator(".rail-morning").innerText(), /昨晚那家店/);
+});
+
+async function shopVisit(page) {
   await page.route("https://**/*", r => r.abort());
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 320, height: 740 });
@@ -846,6 +1067,7 @@ scenario("商店街六站实走，预算不足可改午餐，手账跟随备份�
     await page.goto("/#/unit/" + id, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(id => document.title.startsWith(id) && document.querySelector(".market"), id);
     assert.equal(await page.evaluate(() => document.body.scrollWidth), 320);
+    assert.doesNotMatch(await shop.innerText(), /null|undefined/);
     assert.equal(await page.locator(".dialogue").first().locator(".zh:visible").count(), 0);
   };
   const click = selector => shop.locator(selector).click();
@@ -864,6 +1086,86 @@ scenario("商店街六站实走，预算不足可改午餐，手账跟随备份�
     assert.ok(options.includes(line), JSON.stringify(options));
     await replies.nth(options.indexOf(line)).click();
   };
+  return { shop, visit, click, tile, receipt, choose };
+}
+
+scenario("茶屋座位写入明信片，试衣小票支持换码、退款和跨天回看", async page => {
+  const { shop, visit, click, tile, receipt, choose } = await shopVisit(page);
+  const tap = text => shop.getByText(text, { exact: true }).click();
+  const status = async pattern => assert.match(await shop.locator(".shop-status").innerText(), pattern);
+  const pack = "シャツは持って行かなければなりません。箱は持って行かなくてもいいです。";
+  await visit(30);
+  await tap("用样衣练习换码");
+  await choose(pack);
+  await receipt("¥3,000");
+
+  await visit(27);
+  await choose("靴で入ってはいけません。");
+  await status(/疑问句/);
+  await choose("靴で入ってもいいですか。");
+  await tap("穿鞋进去");
+  await status(/鞋柜/);
+  await tap("脱鞋放进鞋柜");
+  await tap("坐在庭院旁");
+  await choose("ここに座ってもいいですか。");
+  await receipt("¥3,000");
+  await visit(28);
+  assert.match(await shop.innerText(), /鸟鸣/);
+  await tile(1);
+  await tile(0);
+  await click(".shop-primary");
+  await status(/牛奶/);
+  await tile(1);
+  await click(".shop-primary");
+  await choose("砂糖も牛乳も入れないでください。");
+  await receipt("¥2,750");
+
+  await visit(29);
+  await tile(1);
+  await tile(1);
+  await choose("白いシャツは大きかったです。これにします。");
+  await receipt("¥550");
+  await visit(30);
+  assert.match(await shop.innerText(), /已带小票 · 红衬衫/);
+  await tile(1);
+  await tap("换小一码");
+  await status(/小票/);
+  await tile(0);
+  await tap("换小一码");
+  await choose(pack);
+  await receipt("¥550");
+  await click(".shop-wallet");
+  assert.match(await shop.locator(".bag-list").innerText(), /红衬衫 S/);
+  await tap("查看第 1 天");
+  assert.match(await shop.locator("dialog[open]").innerText(), /1,600/);
+  await page.keyboard.press("Escape");
+  await tap("修改选择");
+  await tile(0);
+  await tap("退货退款");
+  await choose(pack);
+  await receipt("¥2,750");
+  await click(".shop-wallet");
+  assert.doesNotMatch(await shop.locator(".bag-list").innerText(), /红衬衫/);
+  await page.keyboard.press("Escape");
+
+  await visit(31);
+  assert.match(await shop.innerText(), /红茶/);
+  await choose("静かで、");
+  await choose("うるさいです。");
+  await status(/否定/);
+  await choose("うるさくないです。");
+  await receipt("¥2,750");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await receipt("¥2,750");
+  assert.match(await shop.innerText(), /庭院/);
+  assert.equal(await shop.locator(".postcard-reply .mio-face").count(), 1);
+  assert.equal(await shop.locator('a[href="#/challenge/c03"]').count(), 1);
+  await click(".shop-wallet");
+  assert.equal(await shop.locator("article").count(), 5);
+});
+
+scenario("商店街六站实走，预算不足可改午餐，手账跟随备份且分餐不重复消耗", async page => {
+  const { shop, visit, click, tile, receipt, choose } = await shopVisit(page);
   const assemble = async () => {
     for (const i of [3, 1, 4, 0, 2]) await shop.locator(".shop-chip").nth(i).click();
     await click(".shop-primary");
@@ -933,7 +1235,7 @@ scenario("商店街六站实走，预算不足可改午餐，手账跟随备份�
   assert.match(await shop.locator(".bag-list").innerText(), /蛋糕 ×1/);
   assert.equal(await shop.locator("article").count(), 6);
   await page.keyboard.press("Escape");
-  await page.goto("/#/unit/u027");
-  await page.waitForFunction(() => document.title.startsWith("u027"));
+  await page.goto("/#/unit/u032");
+  await page.waitForFunction(() => document.title.startsWith("u032"));
   assert.equal(await shop.count(), 0);
 });

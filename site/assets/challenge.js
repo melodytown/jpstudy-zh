@@ -70,7 +70,7 @@ export async function render(view, { id = "c01", signal, updateDue, summary } = 
   function describeRound() {
     const round = rounds[attempt % rounds.length];
     if (ch.mission) story.replaceChildren(
-      el("div", { class: "kicker" }, "第一幕　／　故事 " + (attempt % rounds.length + 1) + " · 共 2 则"),
+      el("div", { class: "kicker" }, stageName(stage) + "　／　故事 " + (attempt % rounds.length + 1) + " · 共 2 则"),
       el("h2", {}, round.title),
       el("div", {}, round.brief));
     return round;

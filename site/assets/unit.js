@@ -16,6 +16,10 @@ import { runExercises } from "./exercises.js";
 import { posLabel } from "./chinese.js";
 import { shops } from "./domain/market.js";
 import { marketScene } from "./components/market.js";
+import { stops as railStops } from "./domain/rail.js";
+import { coastStops } from "./domain/coast.js";
+import { coastScene } from "./components/coast.js";
+import { railScene } from "./components/rail.js";
 import { mioScene } from "./components/mio.js";
 import { kanaGrid } from "./kana.js";
 
@@ -268,7 +272,7 @@ function dialogueBox(lines, roles = false, speakers = null) {
 
 function starterLesson(view, unit, chapter, st, signal) {
   const lesson = unit.lesson;
-  if (lesson.signs && !Object.hasOwn(shops, unit.id)) view.append(signBoard(lesson));
+  if (lesson.signs && !Object.hasOwn(shops, unit.id) && !Object.hasOwn(railStops, unit.id) && !Object.hasOwn(coastStops, unit.id)) view.append(signBoard(lesson));
   view.append(secTitle(1, "情境对话", "会話"), dialogueBox(unit.sentences.slice(0, lesson.turns), true, lesson.roles),
     secTitle(2, "从对话学表达", "表現"),
     el("div", { class: "card grammar-box" }, el("p", {}, lesson.tip),
@@ -426,7 +430,9 @@ export async function render(view, { id = "u001", signal, updateDue, summary } =
     getJSON("data/index.json"),
     progressForUnit(id, summary),
     getJSON("data/curriculum-stages.json"),
-    Object.hasOwn(shops, id) ? marketScene(id, signal) : mioScene(id, signal),
+    Object.hasOwn(shops, id) ? marketScene(id, signal)
+      : Object.hasOwn(railStops, id) ? railScene(id, signal)
+      : Object.hasOwn(coastStops, id) ? coastScene(id, signal) : mioScene(id, signal),
   ]);
   const pos = index.findIndex((u) => u.id === id);
   const prev = index[pos - 1];
@@ -460,7 +466,7 @@ export async function render(view, { id = "u001", signal, updateDue, summary } =
   );
   view.append(crumb);
 
-  // 第一幕以消息开场，教学目标随时可查。
+  // 有互动开场时收起目标，随时可展开查看。
   if (scene) view.append(scene);
   const intro = el("div", { class: "intro" },
     unit.lesson?.goal ?? (unit.focus?.task ? "先听例句，想一想怎么开口。" + unit.focus.task : "本课练习「" + entry.scene + "」。先听下面的例句，再试着用自己的话复述。"),
