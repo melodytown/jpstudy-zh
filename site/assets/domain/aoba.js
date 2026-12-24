@@ -1,3 +1,5 @@
+import { north } from "./north.js";
+
 // 青叶町只保存场景选项与房间布置，课文、地图和纪念品都由固定数据还原。
 export const summer = {
   u048: { place: "河堤", jp: "川のそば", goal: "赶在雨前回去", choices: {
@@ -76,7 +78,7 @@ const street = {
 };
 
 export const streetIds = Object.keys(street);
-export const town = { ...street, ...summer, ...outing };
+export const town = { ...street, ...summer, ...outing, ...north };
 
 export const blocks = [["u042", "u043", "u046"], ["u045", "u044", "u047"]];
 export const walks = { bakery: ["u047", "u044", "u043"], school: ["u047", "u046", "u043"] };

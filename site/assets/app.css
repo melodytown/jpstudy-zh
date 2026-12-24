@@ -1291,8 +1291,51 @@ label.inline select { flex: 1 1 200px; min-width: 0; max-width: 100%; }
 .outing-back .shop-voice { margin: 9px 0; }
 @media (max-width: 420px) {
   nav.aoba-nav { grid-template-columns: repeat(6, minmax(0,1fr)); }
-  nav.aoba-nav a { grid-column: span 2; }
-  nav.aoba-nav a:nth-child(n+4) { grid-column: span 3; }
+  nav.aoba-nav a { grid-column: span 2; padding-inline: 3px; }
+}
+/* 第三幕 · 北海道之约 */
+.rail.aoba-scene.north-scene { --rail-blue: #244a64; }
+.north-ticket { border-radius: 12px; border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow); overflow: hidden; }
+.aoba-hub > .north-ticket { margin: 14px auto; }
+.north-ticket .north-vista { border-radius: 0; }
+.north-dest, .north-fields, .north-hops { display: flex; align-items: center; justify-content: space-between; gap: 5px; padding: 10px 12px; }
+.north-dest { flex-wrap: wrap; color: #fff9dc; background: #244a64; }
+.north-dest span { font-size: .83rem; color: #ffda91; }
+.north-fields { text-align: center; }
+.north-fields > div { flex: 1; font-size: .88rem; }
+.north-fields > div + div { border-left: 1px solid var(--line); }
+.north-fields small { display: block; color: var(--ink2); margin-bottom: 3px; }
+.north-return, .north-hops { border-top: 2px dashed var(--line); }
+.north-return { display: block; text-align: center; font-size: .92rem; padding: 8px; }
+.north-hops { background: linear-gradient(var(--line),var(--line)) no-repeat center 28px / 78% 3px; }
+.north-hops a { flex: 1; text-align: center; font-size: .86rem; }
+.north-hops b { display: grid; place-items: center; width: 32px; height: 32px; margin: auto auto 5px; background: #244a64; color: #fff; border-radius: 50%; }
+.north-hops .visited b { background: #22745a; }
+.north-signs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; border-radius: 7px; background: #213c50; }
+.north-signs button { font-size: 1.08rem; font-weight: bold; color: #182f46; background: #ffda83; border: 0; min-height: 54px; padding: 6px; }
+.north-envelope { position: relative; width: min(100%, 225px); margin: 22px auto 0; text-align: center; --cover: #ca8e45; }
+.north-envelope.red { --cover: #b64938; }
+.north-envelope.blue { --cover: #315f95; }
+.north-envelope > span { display: block; margin-bottom: 4px; }
+.north-stub { border: 1px dashed #9b7949; padding: 7px 1px 22px; color: #29374b; background: #ffefbe; border-radius: 5px; font-size: .82rem; margin: 0 6%; transform: rotate(-4deg); }
+.north-fold { position: relative; margin-top: -18px; padding: 26px 0 16px; border-radius: 4px; background: var(--cover); clip-path: polygon(0 0, 50% 28%, 100% 0, 100% 100%, 0 100%); }
+.north-fold.sealed { clip-path: none; margin-top: 8px; padding: 22px 0; }
+.north-fold.sealed::before { content: ""; position: absolute; inset: 0; background: #ffffff42; clip-path: polygon(0 0,100% 0,50% 59%); }
+.north-fold.sealed b { position: relative; border-radius: 50%; padding: 3px 6px; }
+.north-fold b { background: #fff4d3; padding: 3px 12px; border-radius: 2px; color: #333242; letter-spacing: .14em; }
+.rail-pair .north-envelope { margin-top: 0; }
+.north-machine { margin: auto; width: min(100%, 285px); box-sizing: border-box; padding: 12px 16px 8px; border-radius: 12px; background: #dce7ea; box-shadow: inset 0 -6px #92a9b2; }
+.north-keys, .north-spouts { display: flex; justify-content: space-around; }
+.north-keys button { background: #27678a; color: white; border: 0; font-weight: bold; padding: 10px 22px; }
+.north-keys button + button { background: #af4033; }
+.north-spouts { margin: 8px auto 0; background: #324355; border-radius: 8px 8px 0 0; }
+.north-spouts i { width: 15px; height: 16px; background: #a8c0cc; border-radius: 0 0 4px 4px; }
+.north-tray { display: flex; padding-top: 9px; background: #324355; border-bottom: 7px solid #859da9; }
+.north-cup { display: grid; place-items: center; height: 49px; width: 49px; margin: auto; font-weight: bold; clip-path: polygon(0 0,100% 0,86% 100%,14% 100%); background: #fff3ce; color: #213346; }
+.north-table { display: flex; align-items: end; justify-content: center; gap: 8px; border-radius: 10px; padding: 12px; background: repeating-linear-gradient(0deg, #b87346 0px 3px, #db985e 3px 32px); }
+.north-table .food-art { width: min(46%, 137px); margin: 0; }
+@media (min-width: 780px) {
+  .north-scene .north-ticket { width: 100%; max-width: 570px; justify-self: center; }
 }
 .aoba-map { box-shadow: var(--shadow); }
 .aoba-map .aoba-pin {

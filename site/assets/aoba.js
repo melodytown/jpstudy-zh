@@ -1,3 +1,5 @@
+import { northIds } from "./domain/north.js";
+import { ticket } from "./components/north-art.js";
 import { el } from "./core/dom.js";
 import { town, defaults, furnishings, streetIds, summerIds, outingIds } from "./domain/aoba.js";
 import { readTown, saveTown } from "./storage/aoba.js";
@@ -10,12 +12,15 @@ import { cue, voice } from "./components/travel-ui.js";
 
 export function townNav(current = "") {
   return el("nav", { class: "aoba-nav", "aria-label": "青叶町" },
-    [["map", "#/aoba", "街区地图"], ["summer", "#/aoba/summer", "夏夜茶会"], ["outing", "#/aoba/outing", "夏日远足"], ["home", "#/aoba/home", "我的公寓"], ["units", "#/units/c05", "第三幕课程"]]
+    [["map", "#/aoba", "街区地图"], ["summer", "#/aoba/summer", "夏夜茶会"], ["outing", "#/aoba/outing", "夏日远足"], ["north", "#/aoba/north", "北海道之约"],
+      ["home", "#/aoba/home", "我的公寓"], ["units", current === "north" ? "#/units/c06" : "#/units/c05", "第三幕课程"]]
       .map(([key, href, name]) => el("a", { href, "aria-current": current === key ? "page" : null }, name)));
 }
 
 const townIds = Object.keys(town);
 const districts = {
+  north: { title: "北海道之约", ids: northIds, draw: ticket, href: "#/aoba/home", link: "回公寓看旅行票",
+    intro: "选一座城市，和咲一起去找澪。旅行票会记下每一站的决定。车站出口和行程为课堂情境。" },
   map: { title: "青叶町", ids: streetIds, draw: townMap, href: "#/aoba/summer", link: "去夏夜茶会",
     intro: "点建筑进入对应的日语场景。到访记录与课程完成进度分开保存。" },
   summer: { title: "夏夜茶会", ids: summerIds, draw: summerMap, href: "#/aoba/outing", link: "出发去远足",
@@ -32,7 +37,7 @@ function district(state, route) {
   return el("section", { class: "aoba-hub" },
     draw(visits),
     el("div", { class: "aoba-banner" },
-      el("b", {}, "已到访 " + ids.filter(id => visits[id]).length + " / " + ids.length),
+      el("b", {}, (route === "north" ? "行程 " : "已到访 ") + ids.filter(id => visits[id]).length + " / " + ids.length),
       next ? lessonLink(next, "去" + town[next].place)
         : el("a", { href }, link + " →")),
     el("p", { class: "small dim" }, intro),
@@ -95,6 +100,7 @@ async function home(state, signal) {
   return el("section", { class: "aoba-hub" }, room,
     state.visits.u047 && !state.visits.u053 ? cue("おじゃまします！　" + greeting[0], "打扰啦！" + greeting[1]) : null,
     controls, message,
+    northIds.some(key => state.visits[key]) ? ticket(state.visits, true) : null,
     state.visits.u057 ? postcard(state.visits) : null,
     state.visits.u053 ? el("section", { class: "summer-print" },
       summerArt("u053", state.visits),
@@ -111,7 +117,7 @@ export async function render(view, { id, signal }) {
   const route = id || "map";
   const body = inside ? await home(state, signal) : district(state, route);
   if (signal.aborted) return;
-  view.append(el("div", { class: "kicker" }, "第三幕　街角住民　／　青葉町"),
+  view.append(el("div", { class: "kicker" }, route === "north" ? "第三幕　街角住民　／　北海道" : "第三幕　街角住民　／　青葉町"),
     el("h1", { class: "page" }, inside ? "我的公寓" : districts[route].title),
     townNav(route), body);
 }

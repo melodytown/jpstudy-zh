@@ -123,7 +123,9 @@ export async function render(view, { id, signal, summary } = {}) {
           c.id === "c05" ? el("div", { class: "aoba-nav" }, el("a", { href: "#/aoba" }, "青叶町地图 →"),
             el("a", { href: "#/aoba/summer" }, "夏夜茶会 →"),
             el("a", { href: "#/aoba/outing" }, "夏日远足 →"),
-            el("a", { href: "#/aoba/home" }, "我的公寓 →")) : null,
+            el("a", { href: "#/aoba/home" }, "我的公寓 →"))
+            : c.id === "c06" ? el("div", { class: "aoba-nav" }, el("a", { href: "#/aoba/north" }, "北海道之约 →"),
+              el("a", { href: "#/aoba/home" }, "我的公寓 →")) : null,
           phrasePack(c),
           el("a", { class: "btn", href: "#/reading/" + c.id }, "本篇阅读库 →"), grid, challengeCard);
         const fill = () => {

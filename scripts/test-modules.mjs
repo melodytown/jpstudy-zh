@@ -188,8 +188,10 @@ test("第一幕 21 站的日语回信、七处跨课选择和两条路线各自�
 
 test("青叶町的六个地点与两条步行路线相符，跳课、换家具与重练互不覆盖", async () => {
   const { blocks, town, walks, validTown, changeTown, summerIds, outingIds } = await import("../site/assets/domain/aoba.js");
+  const { northIds } = await import("../site/assets/domain/north.js");
   const ids = Object.keys(town);
-  assert.deepEqual([...blocks.flat().sort(), ...summerIds, ...outingIds], ids);
+  assert.deepEqual([...blocks.flat().sort(), ...summerIds, ...outingIds, ...northIds], ids);
+  assert.deepEqual(northIds, ["u058", "u059", "u060", "u061", "u062"]);
   assert.deepEqual(outingIds, ["u054", "u055", "u056", "u057"]);
   assert.deepEqual(summerIds, ["u048","u049","u050","u051","u052","u053"]);
   for (const path of Object.values(walks)) {
@@ -212,7 +214,8 @@ test("青叶町的六个地点与两条步行路线相符，跳课、换家具�
   assert.equal(snack.visits.u044, "cake");
   for (const bad of [null, {}, { visits: [], room: {} }, { ...home, room: { rug: "purple" } },
     { ...home, visits: { u047: "book" } }, { ...home, visits: { u044: ["bread"] } }, { ...home, visits: { u048: "school" } },
-    { ...home, visits: { u057: "bridge" } }, { ...home, visits: { u058: "mio" } }]) {
+    { ...home, visits: { u057: "bridge" } }, { ...home, visits: { u058: "mio" } },
+    { ...home, visits: { u060: "east" } }, { ...home, visits: { u063: "tea" } }]) {
     assert.ok(!validTown(bad));
   }
 });

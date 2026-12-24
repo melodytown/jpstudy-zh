@@ -835,6 +835,94 @@ scenario("澪的回信可重选、重听和备份，路线独立且不代替完�
   assert.equal(await story.count(), 0);
 });
 
+scenario("北海道之约五站连走，取票、出口、点餐和旅行票跨课保存且不代替完课", async page => {
+  await page.route("https://**/*", r => r.abort());
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 320, height: 780 });
+  page.setDefaultTimeout(4000);
+  const area = page.locator(".north-scene .rail-area");
+  const pair = i => area.locator(".rail-pair button").nth(i).click();
+  const say = i => area.locator(".shop-answer").nth(i).click();
+  const press = name => area.getByRole("button", { name, exact: true }).click();
+  const error = async re => assert.match(await page.locator(".north-scene .shop-status").innerText(), re);
+  const width = async () => assert.equal(await page.evaluate(() => document.body.scrollWidth), 320);
+  const saved = async re => {
+    await area.locator(".rail-record").waitFor();
+    assert.match(await area.locator(".rail-record").innerText(), re);
+    await width();
+  };
+  const next = async n => {
+    const from = n === 58 ? ".north-hops" : ".north-scene";
+    await page.locator(from + ' a[href="#/unit/u0' + n + '"]').click();
+    await page.waitForFunction(n => document.title.startsWith("u0" + n) && document.querySelector(".north-scene"), n);
+    assert.equal(await page.locator(".dialogue").first().locator(".zh:visible").count(), 0);
+    assert.equal(await page.locator(".task-model").count(), 1);
+    await width();
+  };
+  await page.evaluate(async () => {
+    const { saveTown } = await import("/assets/storage/aoba.js");
+    await saveTown({ id: "u057", choice: "saki" }, { curtains: "coral" });
+  });
+  await page.goto("/#/units/c06", { waitUntil: "domcontentloaded" });
+  await page.locator('.chapter a[href="#/aoba/north"]').click();
+  await page.locator(".north-hops").waitFor();
+  assert.equal(await page.locator(".north-hops a").count(), 5);
+  await width();
+  await next(58);
+  assert.match(await area.innerText(), /咲带着/);
+  await pair(1); await pair(1); await error(/どこへ/); await pair(0); await say(1); await say(0);
+  await saved(/小樽/);
+  await next(59);
+  assert.match(await area.innerText(), /小樽/);
+  await say(0); await pair(1); await say(0); await error(/站员问我/); await say(1);
+  await area.locator(".north-signs button").first().click(); await error(/ひがしぐち/);
+  await area.locator(".north-signs button").last().click(); await saved(/东口/);
+  await next(60);
+  await say(1); await pair(1); await say(0); await pair(0); await error(/地图/); await pair(1); await say(1);
+  await saved(/蓝色/);
+  await next(61);
+  assert.match(await area.innerText(), /小樽站 · 东口/);
+  await pair(1); await say(1);
+  assert.equal(await area.locator(".north-fold.sealed").count(), 2);
+  assert.equal(await area.locator(".north-stub").count(), 0);
+  await pair(0); await error(/没有票/); await width(); await pair(1);
+  await say(0); await error(/东口/); await say(1); await pair(1); await say(0); await saved(/肉料理/);
+  await next(62);
+  assert.match(await area.innerText(), /肉料理/);
+  await pair(0); await say(0); await press("左"); await error(/お湯/); await press("右");
+  assert.equal(await area.locator(".north-table .food-art").count(), 2);
+  await say(1); await saved(/热茶/);
+  await press("再练一次"); await pair(1); await say(1); await press("左"); await say(0); await saved(/凉水/);
+  await area.locator('a[href="#/aoba/home"]').click();
+  const hub = page.locator(".aoba-hub");
+  await hub.locator(".north-ticket").waitFor();
+  assert.equal(await hub.locator(".outing-card").count(), 1);
+  assert.equal(await hub.locator(".aoba-collection details").count(), 6);
+  await width();
+  const data = await page.evaluate(async () => {
+    const backup = await import("/assets/storage/backup.js");
+    const raw = await backup.exportProgress();
+    await backup.clearProgress();
+    await backup.importProgress(raw);
+    const invalid = JSON.parse(raw);
+    invalid.units[0].visits.u059 = "otaru";
+    let rejected = false;
+    try { await backup.importProgress(JSON.stringify(invalid)); } catch { rejected = true; }
+    return { rejected, ...JSON.parse(await backup.exportProgress()) };
+  });
+  assert.equal(data.rejected, true);
+  assert.deepEqual(data.cards, []);
+  assert.equal(data.units.length, 1);
+  assert.deepEqual(data.units[0].visits, { u057: "saki", u058: "otaru", u059: "east", u060: "blue", u061: "meat", u062: "water" });
+  assert.deepEqual(data.units[0].room, { curtains: "coral" });
+  await hub.locator(".north-return").click();
+  await page.locator(".north-hops").waitFor();
+  assert.equal(await page.locator(".north-hops a.visited").count(), 5);
+  assert.match(await hub.locator(".north-ticket").innerText(), /小樽[\s\S]*东口[\s\S]*蓝色[\s\S]*肉料理[\s\S]*凉水/);
+  assert.equal(await page.locator('.aoba-nav a[href="#/units/c06"]').count(), 1);
+  await width();
+});
+
 scenario("夏日远足沿河到湖，拍照换景、寄信翻面与「縁」挑战分开保存", async page => {
   await page.route("https://**/*", r => r.abort());
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
