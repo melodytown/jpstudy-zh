@@ -1249,6 +1249,69 @@ label.inline select { flex: 1 1 200px; min-width: 0; max-width: 100%; }
 }
 
 
+/* 第三幕 · 青叶町 */
+.aoba-hub { max-width: 680px; margin: 14px auto; }
+.aoba-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
+.aoba-nav a { color: var(--ink2); font-size: .9rem; padding: 9px 13px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
+.aoba-nav a[aria-current], .aoba-nav a:hover { background: #295849; border-color: #295849; color: #fff6de; text-decoration: none; }
+.aoba-map, .aoba-flat, .aoba-front { position: relative; width: 100%; border-radius: 12px; overflow: hidden; }
+.aoba-map svg, .aoba-flat svg, .aoba-front svg { display: block; width: 100%; }
+.aoba-map { box-shadow: var(--shadow); }
+.aoba-map .aoba-pin {
+  position: absolute; transform: translate(-50%, -82%); width: 31%; height: 39%;
+  display: flex; align-items: end; justify-content: center; border: 0; border-radius: 9px;
+  padding: 0; background: transparent; color: #3f3426; text-decoration: none; box-shadow: none;
+}
+.aoba-pin span {
+  background: #fffae5; border: 1px solid #976f46; border-radius: 7px; box-shadow: 0 3px #805b3133;
+  font-size: clamp(.8rem, 3vw, 1.07rem); font-weight: bold; line-height: 1.4;
+  padding: 3px 8px; white-space: nowrap;
+}
+.aoba-pin.visited span { color: #fff8df; background: #245445; border-color: #f5e6c2; }
+.aoba-pin.here span, .aoba-pin:hover span, .aoba-pin:focus-visible span { color: white; background: #a83e21; border-color: #ffe6ad; }
+.aoba-banner, .aoba-options, .aoba-collection, .aoba-directory > a { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.aoba-banner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 5px; padding: 12px 14px; margin: 14px 0 8px; }
+.aoba-directory { display: grid; gap: 9px; margin-top: 15px; }
+.aoba-directory > a { display: flex; align-items: center; gap: 10px; padding: 11px 14px; color: var(--ink); }
+.aoba-directory > a:hover { border-color: var(--accent); text-decoration: none; }
+.aoba-directory small { margin-left: auto; color: var(--ink2); }
+.aoba-directory .visited { color: var(--ok); }
+.aoba-num { font: 600 .88rem ui-monospace, monospace; padding: 5px 8px; color: var(--accent); background: var(--accent-soft); border-radius: 6px; }
+.aoba-options { margin: 12px 0 6px; padding: 5px 12px; }
+.aoba-choice { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 9px 0; }
+.aoba-choice + .aoba-choice, .aoba-collection > * + * { border-top: 1px solid var(--line); }
+.aoba-choice b { margin-right: 5px; font-size: .92rem; }
+.aoba-choice button { padding: 8px 10px; font-size: .88rem; }
+.aoba-choice i { display: inline-block; margin-right: 5px; vertical-align: middle; width: 13px; height: 13px; border-radius: 50%; }
+.aoba-choice [aria-pressed="true"], .aoba-scene [aria-pressed="true"] { outline: 2px solid var(--ok); outline-offset: -2px; background: var(--ok-soft); }
+.aoba-collection { padding: 0 14px; margin-bottom: 12px; }
+.aoba-collection > a, .aoba-collection summary { display: block; padding: 11px 0; cursor: pointer; color: var(--accent); }
+.aoba-collection summary::before { content: "▸　"; }
+.aoba-collection details[open] summary::before { content: "▾　"; }
+.aoba-collection details[open] { padding-bottom: 10px; }
+.aoba-collection p { margin-block: 6px; }
+.rail.aoba-scene { --rail-blue: #31564c; }
+.aoba-scene .aoba-nav { margin: 0; border-top: 1px dashed var(--line); justify-content: center; padding: 10px; }
+.aoba-scene .aoba-nav a { background: none; border: 0; color: var(--accent); padding: 5px 8px; }
+.aoba-scene .food-art { margin: auto; }
+.aoba-direction { padding: 12px 5px; background: var(--panel2); border-radius: 8px; text-align: center; }
+.aoba-direction b { color: var(--accent); }
+.aoba-paper { padding: 14px; border-radius: 8px; background: repeating-linear-gradient(transparent 0 31px, var(--line) 31px 32px), var(--paper); line-height: 32px; border-left: 4px solid #718e80; }
+.aoba-paper p { margin: 8px 0 0; }
+.aoba-paper del { text-decoration: line-through 2px var(--bad); }
+.aoba-paper small { display: block; color: var(--bad); font-weight: bold; }
+@media (min-width: 780px) {
+  .aoba-directory { grid-template-columns: 1fr 1fr; }
+  .aoba-scene .aoba-front, .aoba-scene .aoba-flat, .aoba-scene .aoba-map { max-width: 570px; justify-self: center; }
+}
+@media (max-width: 420px) {
+  .aoba-choice button { padding: 9px 7px; font-size: .82rem; }
+  .aoba-choice { gap: 5px; }
+  .aoba-choice i { width: 10px; height: 10px; margin-right: 3px; }
+  .aoba-nav a, .aoba-scene .aoba-nav a { padding: 8px; font-size: .84rem; }
+  .aoba-pin span { padding: 3px 5px; }
+}
+
 /* 第四至七天 · 海岸与旅记 */
 .rail.coast { --rail-blue: #225658; }
 .coast .rail-morning { margin: 0; border-radius: 0; }
@@ -1302,7 +1365,8 @@ label.inline select { flex: 1 1 200px; min-width: 0; max-width: 100%; }
 .rail-area .shop-answer { padding: 10px 13px; }
 .rail-cue, .rail-call, .rail-morning { padding: 11px 13px; background: var(--panel2); border-radius: 10px; }
 .rail-cue { justify-content: start; align-items: start; }
-.rail .mio-face { width: 48px; height: 48px; flex-shrink: 0; margin: 0; }
+.aoba-hub .rail-cue { margin-top: 12px; }
+.rail .mio-face, .rail-cue .mio-face { width: 48px; height: 48px; flex-shrink: 0; margin: 0; }
 .rail-morning { margin: 14px 0; }
 .rail-audio { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--panel2); padding: 10px; border-radius: 9px; }
 .rail-audio details[open] { flex-basis: 100%; }

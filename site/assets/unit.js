@@ -17,6 +17,7 @@ import { posLabel } from "./chinese.js";
 import { shops } from "./domain/market.js";
 import { marketScene } from "./components/market.js";
 import { stops as railStops } from "./domain/rail.js";
+import { town } from "./domain/aoba.js";
 import { coastStops } from "./domain/coast.js";
 import { coastScene } from "./components/coast.js";
 import { railScene } from "./components/rail.js";
@@ -272,7 +273,7 @@ function dialogueBox(lines, roles = false, speakers = null) {
 
 function starterLesson(view, unit, chapter, st, signal) {
   const lesson = unit.lesson;
-  if (lesson.signs && !Object.hasOwn(shops, unit.id) && !Object.hasOwn(railStops, unit.id) && !Object.hasOwn(coastStops, unit.id)) view.append(signBoard(lesson));
+  if (lesson.signs && !Object.hasOwn(shops, unit.id) && !Object.hasOwn(railStops, unit.id) && !Object.hasOwn(coastStops, unit.id) && !Object.hasOwn(town, unit.id)) view.append(signBoard(lesson));
   view.append(secTitle(1, "情境对话", "会話"), dialogueBox(unit.sentences.slice(0, lesson.turns), true, lesson.roles),
     secTitle(2, "从对话学表达", "表現"),
     el("div", { class: "card grammar-box" }, el("p", {}, lesson.tip),
@@ -432,7 +433,9 @@ export async function render(view, { id = "u001", signal, updateDue, summary } =
     getJSON("data/curriculum-stages.json"),
     Object.hasOwn(shops, id) ? marketScene(id, signal)
       : Object.hasOwn(railStops, id) ? railScene(id, signal)
-      : Object.hasOwn(coastStops, id) ? coastScene(id, signal) : mioScene(id, signal),
+      : Object.hasOwn(coastStops, id) ? coastScene(id, signal)
+      : Object.hasOwn(town, id) ? import("./components/aoba-lesson.js").then(m => m.aobaScene(id, signal))
+      : mioScene(id, signal),
   ]);
   const pos = index.findIndex((u) => u.id === id);
   const prev = index[pos - 1];

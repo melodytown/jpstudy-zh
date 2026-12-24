@@ -120,6 +120,8 @@ export async function render(view, { id, signal, summary } = {}) {
           el("summary", {}, c.id.slice(1) + "　" + c.title,
             el("span", { class: "badge" + (c.left ? "" : " ok") }, c.left ? c.finished + "/" + c.units.length : "✓ 完成"),
             c.stamped ? el("span", { class: "badge goshuin-badge jp" }, `印 · ${c.stamp}`) : null),
+          c.id === "c05" ? el("div", { class: "aoba-nav" }, el("a", { href: "#/aoba" }, "青叶町地图 →"),
+            el("a", { href: "#/aoba/home" }, "我的公寓 →")) : null,
           phrasePack(c),
           el("a", { class: "btn", href: "#/reading/" + c.id }, "本篇阅读库 →"), grid, challengeCard);
         const fill = () => {

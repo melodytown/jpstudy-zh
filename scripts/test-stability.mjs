@@ -835,6 +835,112 @@ scenario("澪的回信可重选、重听和备份，路线独立且不代替完�
   assert.equal(await story.count(), 0);
 });
 
+scenario("青叶町六站带路、公寓布置与旧旅记可一起备份，场景不替代完成课程", async page => {
+  await page.route("https://**/*", r => r.abort());
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 320, height: 780 });
+  page.setDefaultTimeout(3500);
+  const scene = page.locator(".aoba-scene");
+  const area = scene.locator(".rail-area");
+  const pair = i => area.locator(".rail-pair button").nth(i).click();
+  const say = i => area.locator(".shop-answer").nth(i).click();
+  const err = async pattern => assert.match(await scene.locator(".shop-status").innerText(), pattern);
+  const width = async () => assert.equal(await page.evaluate(() => document.body.scrollWidth), 320);
+  const wait = async n => {
+    await page.waitForFunction(n => document.title.startsWith("u0" + n) && document.querySelector(".aoba-scene"), n);
+    assert.equal(await page.locator(".dialogue").first().locator(".zh:visible").count(), 0);
+    assert.equal(await page.locator(".task-model").count(), 1);
+    await width();
+  };
+  const saved = async pattern => {
+    await area.locator(".rail-record").waitFor();
+    assert.match(await area.locator(".rail-record").innerText(), pattern);
+    await width();
+  };
+  const next = async n => {
+    await area.locator('a[href="#/unit/u0' + n + '"]').click();
+    await wait(n);
+  };
+  await page.evaluate(async () => {
+    const { saveStop } = await import("/assets/storage/rail.js");
+    await saveStop("u039", "sister");
+    await saveStop("u041", "bag");
+    await (await import("/assets/storage/market.js")).saveTrip({ id: "u031", choice: "garden" });
+  });
+  await page.goto("/#/units/c05", { waitUntil: "domcontentloaded" });
+  await page.locator('.chapter a[href="#/aoba"]').click();
+  await page.locator(".aoba-map").waitFor();
+  assert.equal(await page.locator(".aoba-pin").count(), 6);
+  await width();
+  await page.locator('.aoba-pin[href="#/unit/u042"]').click();
+  await wait(42);
+  await pair(1); await say(0); await err(/送出去/); await say(1);
+  await say(0); await say(1); await say(0);
+  await saved(/书本礼签/);
+  await next(43);
+  await say(0); await pair(1);
+  await area.locator(".rail-primary").click(); await pair(0); await say(1);
+  await saved(/爸爸/);
+  assert.match(await area.locator("svg").getAttribute("aria-label"), /靠右/);
+  await next(44);
+  await say(1); await pair(1); await say(0);
+  await saved(/蛋糕/);
+  await next(45);
+  await pair(0); await say(1); await pair(1); await err(/カメラ/); await pair(0); await say(0);
+  await saved(/酒店/);
+  await next(46);
+  assert.match(await area.locator(".aoba-paper").innerText(), /ケーキ/);
+  await say(1); await say(0); await pair(1); await say(0); await err(/いただく/); await say(1);
+  await saved(/修改后/);
+  await next(47);
+  assert.match(await area.innerText(), /换你带我逛吧/);
+  const pin = name => area.getByRole("button", { name, exact: true }).click();
+  await say(1); await pair(0);
+  await pin("语言学校"); await err(/语言学校/);
+  await pin("面包店"); await pin("我的公寓"); await say(0);
+  await saved(/面包店路线/);
+  await area.getByText("再练一次").click(); await say(1); await pair(1);
+  await pin("语言学校"); await pin("我的公寓"); await say(0);
+  await saved(/学校路线/);
+  assert.equal(await area.locator("a.aoba-pin").count(), 6);
+  await area.locator('a[href="#/aoba/home"]').click();
+  const home = page.locator(".aoba-hub");
+  await home.locator(".aoba-flat").waitFor();
+  assert.match(await home.locator(".rail-cue").innerText(), /おじゃまします！.*ケーキ/);
+  await width();
+  assert.equal(await home.locator(".aoba-collection details").count(), 6);
+  assert.equal(await home.locator(".aoba-collection > a").count(), 2);
+  for (const title of ["赤陶", "木地板", "书桌靠左"]) {
+    const btn = home.getByRole("button", { name: title });
+    await btn.click();
+    await home.locator('button[aria-pressed="true"]').filter({ hasText: title }).waitFor();
+  }
+  const data = await page.evaluate(async () => {
+    const backup = await import("/assets/storage/backup.js");
+    const raw = await backup.exportProgress();
+    await backup.clearProgress();
+    await backup.importProgress(raw);
+    const bad = JSON.parse(raw);
+    bad.units.find(r => r.id === "journal:aoba:1").room.desk = "broken";
+    let rejected = false;
+    try { await backup.importProgress(JSON.stringify(bad)); } catch { rejected = true; }
+    return { rejected, saved: JSON.parse(await backup.exportProgress()) };
+  });
+  assert.equal(data.rejected, true);
+  assert.deepEqual(data.saved.cards, []);
+  assert.equal(data.saved.units.length, 3);
+  const record = data.saved.units.find(r => r.id === "journal:aoba:1");
+  assert.deepEqual(record.room, { desk: "left", curtains: "coral", rug: "bare" });
+  assert.deepEqual(record.visits, { u042: "book", u043: "father", u044: "cake", u045: "hotel", u046: "student", u047: "school" });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await home.locator(".aoba-flat").waitFor();
+  assert.match(await home.locator(".aoba-flat svg").getAttribute("aria-label"), /靠左/);
+  await page.locator('.aoba-nav a[href="#/aoba"]').click();
+  await page.locator(".aoba-banner").waitFor();
+  assert.equal(await page.locator(".aoba-pin.visited").count(), 6);
+  await width();
+});
+
 scenario("海岸旅行六站串联天气、照片和返程任务，退房后重读七日旅记", async page => {
   await page.route("https://**/*", r => r.abort());
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });

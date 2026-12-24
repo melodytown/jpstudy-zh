@@ -27,7 +27,7 @@ function listening(line, translation, name) {
 
 export { ja, picture, note, pair, voice, face, cue, listening };
 
-export function journeyControls(id, signal, area, status, onSave) {
+export function journeyControls(id, signal, area, status, onSave, save = saveStop) {
   let saving = false;
 
   function button(label, fn, cls = "ghost") {
@@ -49,7 +49,7 @@ export function journeyControls(id, signal, area, status, onSave) {
     if (saving) return;
     saving = true;
     try {
-      const entries = await saveStop(id, choice);
+      const entries = await save(id, choice);
       if (!signal?.aborted) onSave(entries);
     } catch { retry("行程没能保存，请再点一次。"); }
     finally { saving = false; }

@@ -181,7 +181,7 @@ test("V2 发行数据覆盖九幕、26 篇与全词表，语法按配额匀散�
       const dialogue = sentences.slice(0, lesson.turns);
       assert.ok(dialogue.every(s => s.src === "dialogue" && s.zh && s.ruby.map(r => r[0]).join("") === s.ja));
       if (n <= 10) assert.equal(sentences.length, lesson.turns);
-      if (n <= 41) {
+      if (n <= 47) {
         assert.equal(new Set(lesson.roles).size, 2, u.id);
         assert.ok(lesson.roles.includes("你") && lesson.turns % 2 === 0, u.id);
         assert.ok(lesson.signs.length >= 2 && (lesson.model || lesson.swap?.answers.length), u.id);

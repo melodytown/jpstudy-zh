@@ -140,6 +140,11 @@ export function applyScenarioLessons(units, words, lessonsByGrammar, segment, tu
     if (!lesson.checks?.length || lesson.checks.some(q => !q.prompt || !q.answer || !q.why || new Set([q.answer, ...q.wrong]).size !== 3)) {
       throw Error(u.id + " 情境判断题配置异常");
     }
+    if (lesson.roles) {
+      if (lesson.roles.length !== 2 || !lesson.roles.includes("你") || dialogue.length % 2 ||
+          !lesson.model || !lesson.chunks?.length || !lesson.signs?.length) throw Error(u.id + " 情境课互动材料不完整");
+      if (segment(lesson.model).some(t => (tu.get(t.id) ?? Infinity) > u.index)) throw Error(u.id + " 示范回答含未教词");
+    }
     const lines = dialogue.map(s => dialogueLine(s, segment));
     for (const line of lines) {
       const bad = line.wordIds.filter(id => (tu.get(id) ?? Infinity) > u.index);

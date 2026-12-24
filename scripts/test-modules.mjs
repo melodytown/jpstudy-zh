@@ -186,6 +186,34 @@ test("第一幕 21 站的日语回信、七处跨课选择和两条路线各自�
   for (const bad of [[], { u021: 1 }, { u002: 2 }, { "u001-b": "0" }]) assert.ok(!validNotes(bad));
 });
 
+test("青叶町的六个地点与两条步行路线相符，跳课、换家具与重练互不覆盖", async () => {
+  const { blocks, town, walks, validTown, changeTown } = await import("../site/assets/domain/aoba.js");
+  const ids = Object.keys(town);
+  assert.deepEqual(blocks.flat().sort(), ids);
+  for (const path of Object.values(walks)) {
+    assert.equal(path[0], "u047");
+    assert.equal(path.at(-1), "u043");
+    for (let i = 1; i < path.length; i++) {
+      const a = blocks.flat().indexOf(path[i-1]), b = blocks.flat().indexOf(path[i]);
+      assert.equal(Math.abs(a % 3 - b % 3) + Math.abs(Math.floor(a / 3) - Math.floor(b / 3)), 1);
+    }
+  }
+  const empty = { visits: {}, room: {} };
+  for (const id of ids) for (const choice of Object.keys(town[id].choices)) {
+    assert.ok(validTown(changeTown(empty, { id, choice }, {})));
+  }
+  const home = changeTown(empty, null, { curtains: "ochre", desk: "right" });
+  const move = changeTown(home, { id: "u043", choice: "friend" }, { desk: "left" });
+  const snack = changeTown(move, { id: "u044", choice: "cake" }, {});
+  const replay = changeTown(snack, { id: "u044", choice: "bread" }, {});
+  assert.deepEqual(replay, { room: { curtains: "ochre", desk: "left" }, visits: { u043: "friend", u044: "bread" } });
+  assert.equal(snack.visits.u044, "cake");
+  for (const bad of [null, {}, { visits: [], room: {} }, { ...home, room: { rug: "purple" } },
+    { ...home, visits: { u047: "book" } }, { ...home, visits: { u044: ["bread"] } }, { ...home, visits: { u048: "school" } }]) {
+    assert.ok(!validTown(bad));
+  }
+});
+
 test("海岸行程允许跳课，不允许把上一站的选择或非法金额混入旅记", async () => {
   const { coastStops, shirtInPhoto, photoScene } = await import("../site/assets/domain/coast.js");
   const { validJourney } = await import("../site/assets/domain/rail.js");
