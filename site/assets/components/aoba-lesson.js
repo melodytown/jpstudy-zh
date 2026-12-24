@@ -1,9 +1,13 @@
 import { el } from "../core/dom.js";
-import { town, defaults, walks } from "../domain/aoba.js";
+import { town, defaults, walks, summer, outing, streetIds, summerIds, outingIds } from "../domain/aoba.js";
 import { readTown, saveTown } from "../storage/aoba.js";
 import { readJourney } from "../storage/rail.js";
 import { townNav } from "../aoba.js";
 import { apartment, facade, townMap } from "./aoba-art.js";
+import { summerArt } from "./summer-art.js";
+import { summerLesson, summerReply } from "./summer-lesson.js";
+import { outingArt, postcard } from "./outing-art.js";
+import { outingLesson } from "./outing-lesson.js";
 import { food } from "./menu-art.js";
 import { ja, note, voice, pair, cue, listening, journeyControls } from "./travel-ui.js";
 
@@ -18,14 +22,19 @@ export async function aobaScene(id, signal) {
   const journey = id === "u047" ? await readJourney().catch(() => null) : null;
   if (signal.aborted) return null;
   const place = town[id];
-  const panel = el("section", { class: "rail aoba-scene", "aria-label": "青叶町 · " + place.place });
+  const inSummer = Object.hasOwn(summer, id);
+  const inOuting = Object.hasOwn(outing, id);
+  const group = inOuting ? outingIds : inSummer ? summerIds : streetIds;
+  const caption = inOuting ? "夏日远足" : inSummer ? "夏夜茶会" : "青葉町";
+  const panel = el("section", { class: "rail aoba-scene" + (inOuting ? " outing-scene" : inSummer ? " summer-scene" : ""), "aria-label": "青叶町 · " + place.place });
   const area = el("div", { class: "rail-area" });
   const status = el("div", { class: "shop-status", role: "status" });
   let layout = {};
-  const { button, primary, retry, show, ask, confirm } = journeyControls(id, signal, area, status, saved => {
+  const controls = journeyControls(id, signal, area, status, saved => {
     state = saved;
     receipt();
   }, (id, choice) => saveTown({ id, choice }, layout));
+  const { button, primary, retry, show, ask, confirm } = controls;
   const say = key => place.choices[key][1];
   const choose = (right, wrong, reason, next, reverse = false) =>
     ask(reverse ? [wrong, right] : [right, wrong], right, reason, next);
@@ -154,20 +163,27 @@ export async function aobaScene(id, signal) {
         "不是现在才去摆地图。「置いてあります」表示事先放好了，现在仍在。", decide, true));
   }
 
-  const begin = { u042: gift, u043: move, u044: errands, u045: travel, u046: essay, u047: guide }[id];
+  const begin = inOuting ? outingLesson(id, state.visits, controls)
+    : inSummer ? summerLesson(id, state.visits, controls)
+    : { u042: gift, u043: move, u044: errands, u045: travel, u046: essay, u047: guide }[id];
   function receipt() {
     const key = state.visits[id];
     const [label, jp, zh] = place.choices[key];
-    const next = Object.keys(town)[Object.keys(town).indexOf(id) + 1];
-    const picture = id === "u047" ? townMap(state.visits, { path: walks[key] }) : ["u043", "u044"].includes(id) ? apartment(state.room, state.visits) : facade(id);
-    show(picture, el("div", { class: "rail-record" }, el("b", {}, "已收进公寓 · " + label), voice(jp),
+    const next = group[group.indexOf(id) + 1];
+    const picture = id === "u057" ? postcard(state.visits)
+      : inOuting ? outingArt(id, key)
+      : inSummer ? summerArt(id, state.visits, key, id === "u050" ? 1 : 0)
+      : id === "u047" ? townMap(state.visits, { path: walks[key] }) : ["u043", "u044"].includes(id) ? apartment(state.room, state.visits) : facade(id);
+    show(picture, id === "u057" ? el("div", { class: "rail-record" }, "已寄出 · " + label,
+      el("a", { href: "#/aoba/home" }, "回公寓看留存的明信片 →")) :
+      el("div", { class: "rail-record" }, el("b", {}, "已收进公寓 · " + label), voice(jp),
       el("details", { class: "small" }, el("summary", {}, "看译文"), zh)),
-      id === "u047" ? cue("{今度|こんど}はあなたが{案内|あんない}してくれましたね。ありがとう！", "这次真的换你带路了，谢谢！") : null,
+      inSummer ? summerReply(id, key) : id === "u047" ? cue("{今度|こんど}はあなたが{案内|あんない}してくれましたね。ありがとう！", "这次真的换你带路了，谢谢！") : null,
       note("下面是课文示范。完成本课后，才能把新词加入复习。"),
-      pair(button("再练一次", begin), el("a", { class: "btn", href: next ? "#/unit/" + next : "#/aoba/home" },
-        next ? "下一站 · " + town[next].place + " →" : "请澪进门 →")));
+      pair(button("再练一次", begin), el("a", { class: "btn", href: next ? "#/unit/" + next : inOuting ? "#/challenge/c05" : "#/aoba/home" },
+        next ? "下一站 · " + town[next].place + " →" : inOuting ? "挑战「縁」印 →" : inSummer ? "回公寓看纪念照 →" : "请澪进门 →")));
   }
-  panel.append(el("div", { class: "rail-head" }, el("div", {}, el("small", {}, "青葉町　／　" + place.jp),
+  panel.append(el("div", { class: "rail-head" }, el("div", {}, el("small", {}, caption + "　／　" + place.jp),
     el("h3", {}, place.place)), el("b", { class: "aoba-num" }, id.slice(1))),
     el("div", { class: "rail-body" }, area, status), townNav());
   if (state.visits[id]) receipt();

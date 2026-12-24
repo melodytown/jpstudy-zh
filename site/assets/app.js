@@ -10,7 +10,7 @@ import { initSpeech } from "./services/tts.js";
 import { initPronounce } from "./pronounce.js";
 
 const ROUTES = [
-  { re: /^#\/aoba(?:\/(home))?$/, nav: "units", title: m => m[1] ? "青叶町 · 我的公寓" : "青叶町 · 街区地图", load: () => import("./aoba.js"), args: m => ({ id: m[1] }) },
+  { re: /^#\/aoba(?:\/(home|summer|outing))?$/, nav: "units", title: m => "青叶町 · " + ({ summer: "夏夜茶会", outing: "夏日远足", home: "我的公寓" }[m[1]] ?? "街区地图"), load: () => import("./aoba.js"), args: m => ({ id: m[1] }) },
   { re: /^#\/$/, nav: "home", title: "日本語 · 课程", load: () => import("./home.js") },
   { re: /^#\/units(?:\/(exam|c\d{2}))?$/, nav: "units", title: "日本語 · 课程地图", load: () => import("./units.js"), args: m => ({ id: m[1] }) },
   { re: /^#\/unit\/(u\d+)$/, nav: "units", title: (m) => `日本語 · ${m[1]}`, load: () => import("./unit.js"), args: (m) => ({ id: m[1] }) },

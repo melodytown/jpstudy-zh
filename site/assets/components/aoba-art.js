@@ -109,7 +109,7 @@ export function apartment(room, visits, memories = {}) {
     <path d="M0 0h480v14H0ZM0 166h480v12H0Z" fill="#99613e"/>
     <path d="M0 177h480v100H0Z" fill="#d79a63"/>
     <path d="M0 193h480M0 215h480M0 242h480M50 177l-45 100m148-100l-20 100m108-100v100m86-100l20 100m83-100l45 100" stroke="#b4784a" stroke-width="2" fill="none"/>
-    <rect x="151" y="25" width="178" height="120" fill="#9cd0d3"/>
+    <rect x="151" y="25" width="178" height="120" fill="${visits.u053 ? "#32466d" : "#9cd0d3"}"/>
     <circle cx="286" cy="61" r="20" fill="#fff4c7"/>
     <path d="M151 103L203 63L265 100L290 81L329 97V145H151Z" fill="#61998a"/>
     <path d="M170 145v-30h42V93h41v37h36v-28h40v43Z" fill="#f9cf91"/>
@@ -118,6 +118,8 @@ export function apartment(room, visits, memories = {}) {
     <path d="M137 17h62l-26 85l15 52h-51zm206 0h-62l26 85l-15 52h51z" fill="${cloth}"/>
     <path d="M152 22l-2 130m24-132l-12 81l9 53m153-133l5 131m-25-130l11 77l-8 55" fill="none" stroke="#fffbea" opacity=".23" stroke-width="5"/>
     <path d="M137 101h38m130 0h38" stroke="#fce29a" stroke-width="7"/>
+    ${visits.u053 ? `<path d="M180 32q60 40 120 0" fill="none" stroke="#442c36" stroke-width="2"/>
+      ${[190,213,240,267,290].map((x,i)=>`<rect x="${x-6}" y="${40+6*(2-Math.abs(i-2))}" width="12" height="17" rx="5" fill="${i%2 ? "#f56251" : "#ffca62"}"/>`).join("")}` : ""}
     <path d="M240 0v25" stroke="#674531" stroke-width="4"/>
     <path d="M206 47q34-54 68 0Z" fill="#cc722b"/><ellipse cx="240" cy="47" rx="34" ry="5" fill="#fff6b7"/>
     ${rug === "bare" ? "" : `<path d="M139 191h202l63 73H76Z" fill="${fabrics[rug]}"/>
@@ -137,6 +139,7 @@ export function apartment(room, visits, memories = {}) {
     <path d="M162 216v24m156-24v24" stroke="#704129" stroke-width="8"/>
     <ellipse cx="240" cy="216" rx="92" ry="24" fill="#74452e"/><ellipse cx="240" cy="210" rx="92" ry="23" fill="#d59354"/>
     <path d="M193 191h23v19q-11 6-23 0Z" fill="#ffedcd"/><ellipse cx="204.5" cy="191" rx="11.5" ry="4" fill="#815235"/>
+    ${visits.u050 ? `<path d="M221 181h20l-2 24h-16Z" fill="#fff1dd"/><path d="M223 186h16l-2 17h-12Z" fill="${visits.u050 === "coffee" ? "#67362c" : "#c45a23"}"/><path d="M231 190l6-18h6" stroke="#d74539" fill="none" stroke-width="2"/>` : ""}
     ${visits.u044 ? `<ellipse cx="265" cy="208" rx="34" ry="11" fill="#fff2cc"/>
       ${visits.u044 === "cake" ? '<path d="M249 191l36 5l-10 17h-26Z" fill="#fff6df"/><path d="M250 202h31" stroke="#bf5138" stroke-width="4"/><circle cx="260" cy="191" r="6" fill="#d7463c"/>' : '<rect x="242" y="192" width="45" height="19" rx="10" fill="#ba6227"/><path d="M251 193l5 9m7-9l5 9m7-9l5 9" stroke="#ffcb75" stroke-width="3"/>'}` : ""}
   </svg>`;

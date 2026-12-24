@@ -18,7 +18,7 @@ export function readSource(root) {
     && (!wanted || Object.hasOwn(wanted, e.name))).map(e => e.name));
   const source = {
     stages: read("content/curriculum-stages.json").stages,
-    missions: Object.assign({}, ...["first-act", "market", "coast"].map(name => "content/" + name + "-missions.json")
+    missions: Object.assign({}, ...["first-act", "market", "coast", "aoba"].map(name => "content/" + name + "-missions.json")
       .filter(file => fs.existsSync(path.join(root, file))).map(file => read(file))),
     words: read("data/words.json", deBold), units: read("data/units.json", deBold),
     grammar: read("data/grammar.json", deBold), grammarZh: read("content/grammar-zh.json"),

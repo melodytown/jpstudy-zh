@@ -1,29 +1,41 @@
 import { el } from "./core/dom.js";
-import { town, defaults, furnishings } from "./domain/aoba.js";
+import { town, defaults, furnishings, streetIds, summerIds, outingIds } from "./domain/aoba.js";
 import { readTown, saveTown } from "./storage/aoba.js";
 import { readJourney } from "./storage/rail.js";
 import { readTrip } from "./storage/market.js";
 import { apartment, townMap, fabrics } from "./components/aoba-art.js";
+import { summerArt, summerMap } from "./components/summer-art.js";
+import { outingMap, postcard } from "./components/outing-art.js";
 import { cue, voice } from "./components/travel-ui.js";
 
 export function townNav(current = "") {
   return el("nav", { class: "aoba-nav", "aria-label": "青叶町" },
-    [["map", "#/aoba", "街区地图"], ["home", "#/aoba/home", "我的公寓"], ["units", "#/units/c05", "第三幕课程"]]
+    [["map", "#/aoba", "街区地图"], ["summer", "#/aoba/summer", "夏夜茶会"], ["outing", "#/aoba/outing", "夏日远足"], ["home", "#/aoba/home", "我的公寓"], ["units", "#/units/c05", "第三幕课程"]]
       .map(([key, href, name]) => el("a", { href, "aria-current": current === key ? "page" : null }, name)));
 }
 
-const ids = Object.keys(town);
+const townIds = Object.keys(town);
+const districts = {
+  map: { title: "青叶町", ids: streetIds, draw: townMap, href: "#/aoba/summer", link: "去夏夜茶会",
+    intro: "点建筑进入对应的日语场景。到访记录与课程完成进度分开保存。" },
+  summer: { title: "夏夜茶会", ids: summerIds, draw: summerMap, href: "#/aoba/outing", link: "出发去远足",
+    intro: "沿河走过六站，和邻居咲（さき）一起筹备茶会。点地点可以跳到任意一站。" },
+  outing: { title: "夏日远足", ids: outingIds, draw: outingMap, href: "#/challenge/c05", link: "挑战「縁」印",
+    intro: "从公园门口沿河走到湖边，挑一张喜欢的照片，寄给陪你度过这个夏天的人。" },
+};
 const lessonLink = (id, text) => el("a", { href: "#/unit/" + id }, text + " →");
 
-function district(state) {
+function district(state, route) {
+  const { ids, draw, href, link, intro } = districts[route];
   const { visits } = state;
   const next = ids.find(id => !visits[id]);
   return el("section", { class: "aoba-hub" },
-    townMap(visits),
+    draw(visits),
     el("div", { class: "aoba-banner" },
-      el("b", {}, "已到访 " + Object.keys(visits).length + " / 6"),
-      next ? lessonLink(next, "去" + town[next].place) : el("a", { href: "#/aoba/home" }, "回家看纪念品 →")),
-    el("p", { class: "small dim" }, "点建筑进入对应的日语场景。到访记录与课程完成进度分开保存。"),
+      el("b", {}, "已到访 " + ids.filter(id => visits[id]).length + " / " + ids.length),
+      next ? lessonLink(next, "去" + town[next].place)
+        : el("a", { href }, link + " →")),
+    el("p", { class: "small dim" }, intro),
     el("div", { class: "aoba-directory" }, ids.map(id =>
       el("a", { href: "#/unit/" + id },
         el("span", { class: "aoba-num" }, id.slice(1)),
@@ -65,7 +77,7 @@ async function home(state, signal) {
   const collection = el("div", { class: "aoba-collection" });
   if (memories.card) collection.append(lessonLink("u031", "木の葉 · 茶屋明信片"));
   if (memories.photo) collection.append(lessonLink("u039", "海岸之旅 · 家庭相册"));
-  for (const id of ids) {
+  for (const id of townIds) {
     const key = state.visits[id];
     if (!key) continue;
     const [label, jp, zh] = town[id].choices[key];
@@ -81,8 +93,14 @@ async function home(state, signal) {
     : snack === "bread" ? ["パンのいいにおいがしますね。", "面包真香啊。"]
     : ["すてきな{部屋|へや}ですね。", "房间真漂亮。"];
   return el("section", { class: "aoba-hub" }, room,
-    state.visits.u047 ? cue("おじゃまします！　" + greeting[0], "打扰啦！" + greeting[1]) : null,
+    state.visits.u047 && !state.visits.u053 ? cue("おじゃまします！　" + greeting[0], "打扰啦！" + greeting[1]) : null,
     controls, message,
+    state.visits.u057 ? postcard(state.visits) : null,
+    state.visits.u053 ? el("section", { class: "summer-print" },
+      summerArt("u053", state.visits),
+      el("b", {}, "青叶町的夏天 · " + town.u053.choices[state.visits.u053][0]),
+      el("div", { class: "small" }, (state.visits.u053 === "duet" ? "澪和我　／　" : "澪、咲和我　／　") + (state.visits.u050 === "coffee" ? "冰咖啡" : state.visits.u050 ? "冰红茶" : "夏夜茶会")),
+      lessonLink("u053", "重温桥边之约")) : null,
     el("h3", {}, "我的收藏 · " + count), collection,
     lessonLink("u043", "回到搬家那天"));
 }
@@ -90,9 +108,10 @@ async function home(state, signal) {
 export async function render(view, { id, signal }) {
   const state = await readTown();
   const inside = id === "home";
-  const body = inside ? await home(state, signal) : district(state);
+  const route = id || "map";
+  const body = inside ? await home(state, signal) : district(state, route);
   if (signal.aborted) return;
   view.append(el("div", { class: "kicker" }, "第三幕　街角住民　／　青葉町"),
-    el("h1", { class: "page" }, inside ? "我的公寓" : "青叶町"),
-    townNav(inside ? "home" : "map"), body);
+    el("h1", { class: "page" }, inside ? "我的公寓" : districts[route].title),
+    townNav(route), body);
 }

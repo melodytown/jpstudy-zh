@@ -181,7 +181,7 @@ test("V2 发行数据覆盖九幕、26 篇与全词表，语法按配额匀散�
       const dialogue = sentences.slice(0, lesson.turns);
       assert.ok(dialogue.every(s => s.src === "dialogue" && s.zh && s.ruby.map(r => r[0]).join("") === s.ja));
       if (n <= 10) assert.equal(sentences.length, lesson.turns);
-      if (n <= 47) {
+      if (n <= 57) {
         assert.equal(new Set(lesson.roles).size, 2, u.id);
         assert.ok(lesson.roles.includes("你") && lesson.turns % 2 === 0, u.id);
         assert.ok(lesson.signs.length >= 2 && (lesson.model || lesson.swap?.answers.length), u.id);
@@ -267,12 +267,12 @@ test("能力护照处理跳课和全程完成，推定进度不计入语法或�
   assert.deepEqual([n5.known, n5.covered, n5.passed, n5.grammar], [21, 2, 1, 81]);
 });
 
-test("前四篇八个故事，64 步都有线索并覆盖每课", () => {
+test("前五篇十个故事，80 步都有线索并覆盖每课", () => {
   const read = file => JSON.parse(fs.readFileSync(new URL("../site/data/" + file + ".json", import.meta.url)));
   const kana = read("units/u000");
   assert.deepEqual(kana.drills.filter(d => d.type === "order").map(d => d.answer), ["えき", "バス", "トイレ", "ホテル"]);
-  const chapters = read("challenges").slice(0, 4);
-  assert.deepEqual(chapters.map(c => c.chapterId), ["c01", "c02", "c03", "c04"]);
+  const chapters = read("challenges").slice(0, 5);
+  assert.deepEqual(chapters.map(c => c.chapterId), ["c01", "c02", "c03", "c04", "c05"]);
   const covered = new Set();
   for (const chapter of chapters) {
     assert.notEqual(chapter.mission, chapter.alternate.title);
@@ -292,7 +292,7 @@ test("前四篇八个故事，64 步都有线索并覆盖每课", () => {
       }
     }
   }
-  assert.equal(covered.size, 42);
+  assert.equal(covered.size, 58);
 });
 
 test("26 篇御朱印通关挑战覆盖全篇章且题组规范，目标路线统计准确", async () => {
