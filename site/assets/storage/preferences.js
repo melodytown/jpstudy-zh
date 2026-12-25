@@ -9,7 +9,7 @@ function readJSON(key) {
 }
 
 export const preferences = {
-  theme: () => read("theme") ?? "warm-paper",
+  theme: () => read("theme") ?? "aoba-desk",
   setTheme: (theme) => localStorage.setItem("theme", theme),
   speechVoice: () => read("ttsVoice"),
   setSpeechVoice: (voice) => localStorage.setItem("ttsVoice", voice),

@@ -18,9 +18,10 @@ export async function render(view, { signal, summary } = {}) {
     el("h1", { class: "page" }, "设置"),
   );
 
-  // —— 配色（6 套暖色主题，日/夜随系统） ——
+  // —— 配色（青叶手账默认 + 6 套经典暖色主题，日/夜随系统） ——
   /** @type {Array<[string, string, string[]]>} */
   const THEMES = [
+    ["aoba-desk", "青叶手账", ["#F2F2F2", "#58CC02", "#151B31"]],
     ["warm-paper", "暖纸", ["#FAF4EA", "#B75A33", "#2E2318"]],
     ["rice-tea", "米茶", ["#F5F0E3", "#8C6D3F", "#2F2920"]],
     ["chestnut", "栗棕", ["#F3EBE0", "#7A4B2C", "#2B211A"]],
@@ -46,7 +47,7 @@ export async function render(view, { signal, summary } = {}) {
   }
   view.append(el("div", { class: "card set-group" },
     el("h3", {}, "配色"),
-    el("div", { class: "d" }, "六套暖色护眼主题（1 暖纸 / 3 米茶 / 4 栗棕 / 7 绯梅 / 8 抹茶 / 10 紫阳），日间/夜间随系统自动切换，选择会记住。"),
+    el("div", { class: "d" }, "默认采用「青叶手账」手账桌风格，另保留六套经典暖色护眼配色，日间/夜间随系统自动切换，选择会记住。"),
     themeRow,
   ));
 
