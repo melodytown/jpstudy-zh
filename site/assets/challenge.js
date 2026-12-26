@@ -6,12 +6,14 @@ import { PASS_SCORE } from "./domain/exercise.js";
 import { saveChallengeScore } from "./domain/progress.js";
 import { journey, stageName } from "./domain/curriculum.js";
 import { runExercises } from "./exercises.js";
+import { ensureTtsAudio } from "./services/audio.js";
 
 /** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
 export async function render(view, { id = "c01", signal, updateDue, summary } = {}) {
   const [challenges, data] = await Promise.all([
     getJSON("data/challenges.json"),
     journey(summary),
+    ensureTtsAudio(),
   ]);
   if (signal?.aborted) return;
 

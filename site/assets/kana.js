@@ -3,7 +3,8 @@
 
 import { el } from "./core/dom.js";
 import { getJSON } from "./core/resources.js";
-import { speak, japaneseVoice, voicesReady, voicesGaveUp, onVoicesReady, TTS_HINT } from "./services/tts.js";
+import { ensureTtsAudio, hasAudioForText, playText } from "./services/audio.js";
+import { japaneseVoice, voicesReady, voicesGaveUp, onVoicesReady, TTS_HINT } from "./services/tts.js";
 const GYO_ORDER = {
   清音: ["あ", "か", "さ", "た", "な", "は", "ま", "や", "ら", "わ", "ん"],
   濁音: ["が", "ざ", "だ", "ば"],
@@ -24,7 +25,7 @@ export function kanaGrid(kana, { highlightGyo = null } = {}) {
     if (!k) return el("td", { class: "kvoid" }, "／");
     return el("td", {
       class: `kcell${highlightGyo && !highlightGyo.has(k.gyo) ? " dim" : ""}`,
-      onclick: () => speak(k.hira),
+      onclick: () => playText(k.hira, { audio: k.audio }),
     },
       el("div", { class: "pair" },
         el("span", { class: "hira jp" }, k.hira),
@@ -55,9 +56,15 @@ export function kanaGrid(kana, { highlightGyo = null } = {}) {
       el("span", { class: "dim small" }, `　${items.length + (group === "清音" ? 1 : 0)} 个`)));
     wrap.append(table(group, DAN_ORDER, (d) => `${d}段`));
     if (group === "清音") {
-      // 拨音无段坐标，按传统排在表下
+      // 拨音无段坐标，按传统排在表下，可点击朗读
+      const nKana = kana.find((k) => k.hira === "ん");
       wrap.append(el("div", { class: "ktable-note" }, "拨音：",
-        el("span", { class: "jp" }, "ん / ン"), "（n）"));
+        el("button", {
+          class: "kcell-inline",
+          type: "button",
+          title: "点击朗读拨音 ん（n）",
+          onclick: () => playText("ん", { audio: nKana?.audio }),
+        }, el("span", { class: "jp" }, "ん / ン"), "（n） ▶")));
     }
   }
   const youon = kana.filter((k) => k.group === "拗音");
@@ -71,7 +78,7 @@ export function kanaGrid(kana, { highlightGyo = null } = {}) {
 
 /** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
 export async function render(view, { signal } = {}) {
-  const kana = await getJSON("data/kana.json");
+  const [kana] = await Promise.all([getJSON("data/kana.json"), ensureTtsAudio()]);
 
   if (signal?.aborted) return;
   view.textContent = "";
@@ -81,6 +88,13 @@ export async function render(view, { signal } = {}) {
       "行 = 辅音（あ行〜わ行）、段 = 元音（あ段〜お段）：如「か」在 か行 × あ段 = k + a = ka。点格朗读。"),
     kanaGrid(kana),
   );
+
+  const builtInCount = kana.filter((k) => k.audio || hasAudioForText(k.hira)).length;
+  if (builtInCount === kana.length && kana.length > 0) {
+    view.append(el("div", { class: "dim small", style: "margin-top:10px" },
+      `点格可朗读（已内置 Kokoro 日语自然人声音频 · ${builtInCount} 音全覆盖）`));
+    return;
+  }
 
   const voiceInfo = el("div", { class: "dim small", style: "margin-top:10px" });
   const voiceCard = el("div", { class: "card small", style: "margin-top:10px" });

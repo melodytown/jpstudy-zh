@@ -5,10 +5,10 @@ import { el } from "./core/dom.js";
 import { getJSON } from "./core/resources.js";
 import { furiganaToRuby } from "./components/ruby.js";
 import { slowButton } from "./components/audio-button.js";
-import { speak } from "./services/tts.js";
+import { ensureTtsAudio, audioForText, playAudio, playText } from "./services/audio.js";
 /** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
 export async function render(view, { signal } = {}) {
-  const { phraseCats } = await getJSON("data/phrases.json");
+  const [{ phraseCats }] = await Promise.all([getJSON("data/phrases.json"), ensureTtsAudio()]);
   if (signal?.aborted) return;
   const total = phraseCats.reduce((n, c) => n + c.items.length, 0);
 
@@ -16,7 +16,7 @@ export async function render(view, { signal } = {}) {
     el("div", { class: "kicker" }, "フレーズ · 短语"),
     el("h1", { class: "page" }, "短语手册"),
     el("div", { class: "dim", style: "margin-bottom:16px" },
-      `${phraseCats.length} 个分类 · ${total} 条生活短语 · 汉字注音 · 点 🗣 朗读`),
+      `${phraseCats.length} 个分类 · ${total} 条生活短语 · 汉字注音 · 点 🔊/🗣 朗读`),
     el("input", {
       class: "search-box", placeholder: "过滤：日文 / 中文 / 注记…",
       oninput: (e) => applyFilter(e.target.value),
@@ -46,6 +46,7 @@ export async function render(view, { signal } = {}) {
 function phraseGroup(cat) {
   const rows = el("div", { class: "phrase-cat" });
   for (const it of cat.items) {
+    const file = it.audio || audioForText(it.ja);
     rows.append(el("div", {
       class: "phrase-row",
       "data-search": `${it.ja} ${it.zh} ${it.note ?? ""}`.toLowerCase(),
@@ -55,8 +56,10 @@ function phraseGroup(cat) {
         el("div", { class: "zh" }, it.zh,
           it.note ? el("span", { class: "note" }, it.note) : null)),
       el("div", { class: "tools" },
-        el("button", { class: "play", onclick: () => speak(it.ja) }, "🗣"),
-        slowButton(it.ja)),
+        file
+          ? el("button", { class: "play", title: "播放语音", onclick: () => playAudio(file) }, "🔊")
+          : el("button", { class: "play", title: "系统语音朗读", onclick: () => playText(it.ja) }, "🗣"),
+        slowButton(it.ja, file)),
     ));
   }
   return el("div", { class: "phrase-cat-block" },
@@ -73,7 +76,7 @@ export function phrasePack(chapter) {
     if (!pack.open || content.childElementCount) return;
     content.textContent = "正在加载…";
     try {
-      const { phraseCats } = await getJSON("data/phrases.json");
+      const [{ phraseCats }] = await Promise.all([getJSON("data/phrases.json"), ensureTtsAudio()]);
       content.replaceChildren(...phraseCats.filter(c => chapter.phraseCatIds.includes(c.id)).map(phraseGroup));
     } catch {
       content.textContent = "加载失败，收起后再打开可重试。";

@@ -3,7 +3,7 @@
 //      / order（排序）/ match（配对）/ listen（听音选义）/ speak（跟读）
 import { el, toast } from "./core/dom.js";
 import { rubySpan } from "./components/ruby.js";
-import { speak } from "./services/tts.js";
+import { audioForText, playText } from "./services/audio.js";
 import { PASS_SCORE, orderDrills, exerciseScore } from "./domain/exercise.js";
 import { posLabel } from "./chinese.js";
 
@@ -202,7 +202,7 @@ const RENDERERS = {
     reveal.addEventListener("click", () => {
       reveal.disabled = true; ta.disabled = true;
       const ans = el("div", { class: "sentence" }, el("div", { class: "ja jp" }, rubySpan(d.ruby, "ja")));
-      if (d.place) ans.append(el("button", { class: "ghost small", onclick: () => speak(d.ja) }, "▶ 听示范"));
+      if (d.place) ans.append(el("button", { class: "ghost small", onclick: () => playText(d.ja, { audio: d.audio }) }, "▶ 听示范"));
       card.append(ans);
       const self = el("div", { class: "row", style: "margin-top:10px" },
         el("button", { class: "primary" }, "✓ 我写对了"),
@@ -311,14 +311,14 @@ const RENDERERS = {
   // 听音选义
   listen(card, d, done) {
     const play = el("button", { class: "listen-big" }, "▶ 播放");
-    play.addEventListener("click", () => speak(d.text));
+    play.addEventListener("click", () => playText(d.text, { audio: d.audio }));
     promptBox(card, play, el("div", { class: "dim small" },
       d.hint ?? "听一遍，选出你听到的句子的意思（可重复播放）"));
     if (d.place) {
       card.append(el("details", { class: "mission-aid" }, el("summary", {}, "听不清？查看日文原句"),
         el("p", { class: "jp" }, d.text)));
     }
-    const timer = setTimeout(() => { if (card.isConnected) speak(d.text); }, 350);
+    const timer = setTimeout(() => { if (card.isConnected) playText(d.text, { audio: d.audio }); }, 350);
     const opts = el("div", { class: "opts" });
     for (const o of d.options) {
       const b = el("button", { class: "ex-opt" }, o);
@@ -344,9 +344,12 @@ const RENDERERS = {
     );
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const playSlow = el("button", {}, "🐢 听慢速");
-    playSlow.addEventListener("click", () => speak(d.text, { rate: 0.6 }));
+    playSlow.addEventListener("click", () => {
+      const file = d.audio || audioForText(d.text);
+      playText(d.text, { audio: file, rate: file ? 0.7 : 0.6 });
+    });
     const play = el("button", {}, "▶ 听一遍");
-    play.addEventListener("click", () => speak(d.text));
+    play.addEventListener("click", () => playText(d.text, { audio: d.audio }));
     const row = el("div", { class: "row", style: "margin-top:10px" }, play, playSlow);
     card.append(row);
 

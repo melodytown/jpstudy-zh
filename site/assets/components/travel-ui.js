@@ -1,5 +1,5 @@
 import { el } from "../core/dom.js";
-import { speak } from "../services/tts.js";
+import { playText } from "../services/audio.js";
 import { portrait } from "./mio-scene.js";
 import { furiganaToRuby } from "./ruby.js";
 import { saveStop } from "../storage/rail.js";
@@ -9,17 +9,18 @@ const plain = text => text.replace(/\{([^|]+)\|[^}]+\}/g, "$1");
 const picture = html => el("div", { class: "rail-art", html });
 const note = text => el("div", { class: "small" }, text);
 const pair = (...items) => el("div", { class: "rail-pair" }, items);
-const voice = text => el("button", { class: "shop-voice", title: "朗读日文", onclick: () => speak(plain(text)) }, "▶ ", ja(text));
+const roleFor = (name = "") => name.includes("澪") ? "mio" : name === "站员" ? "male" : "default";
+const voice = (text, role = "default") => el("button", { class: "shop-voice", title: "朗读日文", onclick: () => playText(plain(text), { role }) }, "▶ ", ja(text));
 const face = () => el("span", { class: "mio-face", html: portrait("smile") });
 function cue(line, translation, name = "澪") {
   return el("div", { class: "rail-cue" }, name === "澪" ? face() : null,
-    el("div", {}, el("b", { class: "small" }, name), voice(line),
+    el("div", {}, el("b", { class: "small" }, name), voice(line, roleFor(name)),
       el("details", { class: "small" }, el("summary", {}, "看译文"), translation)));
 }
 
 function listening(line, translation, name) {
   return el("div", { class: "rail-audio" },
-    el("button", { class: "rail-primary", onclick: () => speak(plain(line)) }, "▶ 听" + name),
+    el("button", { class: "rail-primary", onclick: () => playText(plain(line), { role: roleFor(name) }) }, "▶ 听" + name),
     el("details", {}, el("summary", {}, "看日文"), ja(line),
       el("details", { class: "small" }, el("summary", {}, "看译文"), translation)));
 }

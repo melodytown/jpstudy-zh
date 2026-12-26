@@ -5,7 +5,7 @@ import { preferences } from "./storage/preferences.js";
 import { el, toast } from "./core/dom.js";
 import { getJSON } from "./core/resources.js";
 import { rubySpan } from "./components/ruby.js";
-import { speak } from "./services/tts.js";
+import { ensureTtsAudio, audioForText, playText } from "./services/audio.js";
 const LEVELS = ["全部", "N5", "N4", "N3", "N2", "N1"];
 const TYPES = [["全部", "全部"], ["quiz", "选择题"], ["dictation", "听写"]];
 const PAGE = 30;
@@ -18,7 +18,7 @@ function saveBest(id, pct) {
 
 /** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
 export async function render(view, { signal } = {}) {
-  const items = await getJSON("data/listening.json");
+  const [items] = await Promise.all([getJSON("data/listening.json"), ensureTtsAudio()]);
   if (signal?.aborted) return;
   let level = "全部", type = "全部", shown = PAGE;
   const best = preferences.bestScores();
@@ -27,7 +27,7 @@ export async function render(view, { signal } = {}) {
     el("div", { class: "kicker" }, "ちょうかい · 听力"),
     el("h1", { class: "page" }, "听力库"),
     el("div", { class: "dim", style: "margin-bottom:16px" },
-      `${items.length} 个听力练习 · 系统日语语音朗读 · 选择题与听写`),
+      `${items.length} 个听力练习 · 优先播放内置自然语音 · 选择题与听写`),
   );
 
   const filters = el("div", { class: "lh-filters" });
@@ -89,9 +89,10 @@ function head(it, label) {
 // —— 选择题：听音选义 ——
 function quizCard(it, best) {
   const card = el("div", { class: "lh-card" }, head(it, "选择题 · 4选1"));
+  const file = it.audio || audioForText(it.text);
   card.append(el("div", { class: "lh-play-row" },
-    el("button", { class: "lh-play-btn", onclick: () => speak(it.text) }, "▶ 播放"),
-    el("button", { class: "lh-play-btn slow", onclick: () => speak(it.text, { rate: 0.6 }) }, "🐢 慢速"),
+    el("button", { class: "lh-play-btn", onclick: () => playText(it.text, { audio: file }) }, "▶ 播放"),
+    el("button", { class: "lh-play-btn slow", onclick: () => playText(it.text, { audio: file, rate: file ? 0.7 : 0.6 }) }, "🐢 慢速"),
     el("button", {
       class: "lh-play-btn", onclick: (e) => {
         e.target.disabled = true;
@@ -130,9 +131,10 @@ function quizCard(it, best) {
 // —— 听写：输入听到的句子，词级 diff 对答案 ——
 function dictCard(it, best) {
   const card = el("div", { class: "lh-card" }, head(it, "听写"));
+  const file = it.audio || audioForText(it.text);
   card.append(el("div", { class: "lh-play-row" },
-    el("button", { class: "lh-play-btn", onclick: () => speak(it.text) }, "▶ 播放"),
-    el("button", { class: "lh-play-btn slow", onclick: () => speak(it.text, { rate: 0.6 }) }, "🐢 慢速"),
+    el("button", { class: "lh-play-btn", onclick: () => playText(it.text, { audio: file }) }, "▶ 播放"),
+    el("button", { class: "lh-play-btn slow", onclick: () => playText(it.text, { audio: file, rate: file ? 0.7 : 0.6 }) }, "🐢 慢速"),
     best != null ? el("span", { class: "lh-best-badge" }, `最好 ${best}%`) : null,
   ));
   const input = el("textarea", {

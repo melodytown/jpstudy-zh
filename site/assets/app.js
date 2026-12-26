@@ -6,7 +6,7 @@ import { mountRuntimeNotice } from "./core/runtime.js";
 import { initNavRail } from "./components/nav-rail.js";
 import { cardSummary } from "./domain/review/cards.js";
 import { reviewCount } from "./domain/review/queue.js";
-import { stopPlayback } from "./services/audio.js";
+import { ensureTtsAudio, stopPlayback } from "./services/audio.js";
 import { initSpeech } from "./services/tts.js";
 import { initPronounce } from "./pronounce.js";
 
@@ -57,6 +57,7 @@ async function updateDue(explicit = undefined, summary = undefined) {
 }
 
 initSpeech();
+ensureTtsAudio();
 mountRuntimeNotice();
 const navigate = createRouter({
   main: $("#main"), routes: ROUTES, highlightNav, updateDue,

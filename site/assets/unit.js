@@ -8,7 +8,7 @@ import { el, toast } from "./core/dom.js";
 import { getJSON } from "./core/resources.js";
 import { rubySpan, furiganaToRuby } from "./components/ruby.js";
 import { slowButton, audioBtn } from "./components/audio-button.js";
-import { playAudio } from "./services/audio.js";
+import { ensureTtsAudio, audioForText, playAudio, playAudioSequence, playText } from "./services/audio.js";
 import { speak } from "./services/tts.js";
 import { progressForUnit, ensureUnitCards, saveScore, markTask } from "./domain/progress.js";
 import { PASS_SCORE } from "./domain/exercise.js";
@@ -32,8 +32,9 @@ const ICO_WORD = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" st
 const ICO_SENT = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3v4l4-4h9a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1z"/><path d="M7.5 8.5h9M7.5 12h6"/></svg>';
 
 function playBtn(label, ico, { audio, text }) {
-  return audio
-    ? el("button", { class: "play-btn", title: `播放${label}录音`, onclick: () => playAudio(audio) },
+  const file = audio || audioForText(text);
+  return file
+    ? el("button", { class: "play-btn", title: `播放${label}语音`, onclick: () => playAudio(file) },
       el("span", { class: "ico", html: ico }), label)
     : el("button", { class: "play-btn tts", title: `${label}没有录音，用系统语音朗读`, onclick: () => speak(text) },
       el("span", { class: "ico", html: ico }), label);
@@ -191,7 +192,10 @@ async function renderKana(view, unit, { scene, prev, next, done, st, signal, upd
 function signBoard({ signs, caption, layout = "" }) {
   return el("div", { class: `station-signs ${layout}`, style: `--sign-count:${signs.length}` },
     el("div", { class: "sign-caption" }, caption + "　·　点按听读音"),
-    signs.map(([arrow, word, kana, zh]) => el("button", { class: "station-sign", onclick: () => speak(kana) },
+    signs.map(([arrow, word, kana, zh]) => el("button", {
+      class: "station-sign",
+      onclick: () => playText(kana, { audio: audioForText(word) || audioForText(kana) }),
+    },
       el("span", { class: "direction" }, arrow),
       el("span", { class: "jp" }, word, kana === word ? null : el("small", {}, kana)),
       el("span", {}, zh))));
@@ -202,7 +206,7 @@ function wordGroup(title, words) {
     el("h3", {}, title),
     el("div", { class: "lesson-words" }, words.map(w =>
       el("button", { class: "lesson-word", title: "朗读 " + w.w,
-        onclick: () => w.audio ? playAudio(w.audio) : speak(w.w) },
+        onclick: () => playText(w.w, { audio: w.audio || audioForText(w.w) || audioForText(w.r) }) },
         el("b", { class: "jp" }, w.w),
         el("span", { class: "dim small" }, w.r !== w.w && !/[a-z]/i.test(w.r) ? w.r : "", "　▶"),
         el("span", { class: "small" }, w.zh)))));
@@ -234,8 +238,13 @@ function dialogueBox(lines, roles = false, speakers = null) {
       const hidden = dialog.classList.toggle("hide-translation");
       toggle.textContent = hidden ? "显示中文" : "遮住中文";
     } }, "显示中文");
+    const lineFiles = lines.map((s) => s.audio || audioForText(s.ja));
+    const allHaveAudio = lineFiles.length > 0 && lineFiles.every(Boolean);
     dialog.append(el("div", { class: "row" }, speakers
-      ? el("button", { class: "ghost small", onclick: () => speak(lines.map(s => s.ja).join(" ")) }, "▶ 听完整对话")
+      ? el("button", {
+        class: "ghost small",
+        onclick: () => allHaveAudio ? playAudioSequence(lineFiles) : speak(lines.map(s => s.ja).join(" ")),
+      }, "▶ 听完整对话")
       : "先听一遍，再和同伴交换角色。", toggle));
   }
   if (speakers) {
@@ -256,14 +265,15 @@ function dialogueBox(lines, roles = false, speakers = null) {
     selectRole(-1);
   }
   lines.forEach((s, k) => {
+    const lineAudio = s.audio || audioForText(s.ja);
     const line = el("div", { class: `dline ${k % 2 ? "b" : "a"}` },
       el("span", { class: "sp" }, speakers?.[k % 2] ?? (roles ? (k % 2 ? "乙" : "甲") : String(k + 1).padStart(2, "0"))),
       el("span", { class: "line-body" },
         el("span", { class: "jp" }, rubySpan(s.ruby, "ja")),
         el("span", { class: "zh" }, s.zh),
         el("span", { class: "row", style: "margin-top:4px" },
-          s.audio ? audioBtn(s.audio) : el("button", { class: "play", title: "朗读", onclick: () => speak(s.ja) }, "🗣"),
-          slowButton(s.ja),
+          lineAudio ? audioBtn(lineAudio) : el("button", { class: "play", title: "朗读", onclick: () => speak(s.ja) }, "🗣"),
+          slowButton(s.ja, lineAudio),
           s.src === "tatoeba" ? el("span", { class: "badge" }, "Tatoeba") : null)));
     if (speakers) line.append(el("span", { class: "turn-prompt" },
       el("span", { class: "zh" }, s.zh),
@@ -385,7 +395,7 @@ function signChallenge(lesson) {
   const board = el("div", { "aria-live": "polite" }, signBoard(lesson));
   const solution = el("details", { hidden: "" },
     el("summary", {}, "查看参考答案"),
-    answers.map(text => el("button", { class: "ghost jp", onclick: () => speak(text) }, text, " ▶")));
+    answers.map(text => el("button", { class: "ghost jp", onclick: () => playText(text) }, text, " ▶")));
   const toggle = el("button", { class: "ghost", onclick: () => {
     [signs[a][0], signs[b][0]] = [signs[b][0], signs[a][0]];
     const changed = signs[a][0] !== lesson.signs[a][0];
@@ -409,10 +419,11 @@ function appendTask(view, unit, chapter, st, signal) {
   if (unit.lesson?.swap) taskBox.append(signChallenge(unit.lesson));
   if (unit.lesson?.model) {
     const model = unit.lesson.model;
+    const modelAudio = audioForText(model);
     taskBox.append(el("details", { class: "task-model" },
       el("summary", {}, "说完再核对 · 参考说法"),
       el("p", { class: "jp" }, model),
-      el("button", { class: "ghost small", onclick: () => speak(model) }, "▶ 听示范"), slowButton(model)));
+      el("button", { class: "ghost small", onclick: () => playText(model, { audio: modelAudio }) }, "▶ 听示范"), slowButton(model, modelAudio)));
   }
   const taskBtn = el("button", { class: "ghost" }, st.taskDone ? "✓ 已打卡" : "☐ 我完成了");
   if (st.taskDone) taskBtn.disabled = true;
@@ -441,6 +452,7 @@ export async function render(view, { id = "u001", signal, updateDue, summary } =
       : (Object.hasOwn(north, id) || Object.hasOwn(detour, id)) ? import("./components/north-lesson.js").then(m => m.northScene(id, signal))
       : Object.hasOwn(town, id) ? import("./components/aoba-lesson.js").then(m => m.aobaScene(id, signal))
       : mioScene(id, signal),
+    ensureTtsAudio(),
   ]);
   const pos = index.findIndex((u) => u.id === id);
   const prev = index[pos - 1];

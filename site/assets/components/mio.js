@@ -1,20 +1,20 @@
 import { el } from "../core/dom.js";
 import { journey, pageFor } from "../domain/first-act.js";
 import { readNotes, saveNote } from "../storage/journal.js";
-import { speak } from "../services/tts.js";
+import { playText } from "../services/audio.js";
 import { furiganaToRuby } from "./ruby.js";
 import { panorama, portrait } from "./mio-scene.js";
 
 const ids = Object.keys(journey);
 const japanese = line => el("span", { class: "jp", lang: "ja", html: furiganaToRuby(line.ja) });
 const plain = line => line.ja.replace(/\{([^|]+)\|[^}]+\}/g, "$1");
-const play = line => speak(plain(line));
+const play = (line, role = "default") => playText(plain(line), { role });
 
 function reaction(answer) {
   const line = answer.reaction;
   return el("div", { class: "mio-reaction" },
     el("b", {}, "澪　"),
-    el("button", { class: "mio-voice", title: "听澪的回信", onclick: () => play(line) }, "▶ ", japanese(line)),
+    el("button", { class: "mio-voice", title: "听澪的回信", onclick: () => play(line, "mio") }, "▶ ", japanese(line)),
     el("span", { class: "mio-zh" }, line.zh),
     el("div", { class: "small" }, answer.feedback));
 }
@@ -38,8 +38,8 @@ function journal(pages, current) {
   for (const p of pages) {
     list.append(el("article", {},
       el("a", { href: "#/unit/" + p.id, onclick: close }, p.id.slice(1) + "　" + p.place + " ↗"),
-      el("button", { class: "mio-voice", title: "听澪说", onclick: () => play(p) }, "澪　▶ ", japanese(p)),
-      el("button", { class: "ghost", onclick: () => play(p.answer) }, "我　▶ ", japanese(p.answer)),
+      el("button", { class: "mio-voice", title: "听澪说", onclick: () => play(p, "mio") }, "澪　▶ ", japanese(p)),
+      el("button", { class: "ghost", onclick: () => play(p.answer, "default") }, "我　▶ ", japanese(p.answer)),
       reaction(p.answer)));
   }
   if (next && next !== current) {
@@ -84,7 +84,7 @@ export async function mioScene(id, signal) {
         el("span", { class: "mio-fork" }, "由你决定"), el("div", { class: "spacer" }), openBook),
       note, el("div", { class: "mio-lead" }, p.lead),
       el("div", { class: "mio-ask" },
-        el("button", { class: "mio-voice", title: "听澪说", onclick: () => play(p) }, "▶ ", japanese(p)), translation),
+        el("button", { class: "mio-voice", title: "听澪说", onclick: () => play(p, "mio") }, "▶ ", japanese(p)), translation),
       el("span", { class: "mio-zh" }, p.zh), buttons, feedback));
 
   function draw(answer, retry = false) {

@@ -1,32 +1,37 @@
 import { el } from "../core/dom.js";
-import { playAudio } from "../services/audio.js";
-import { speak } from "../services/tts.js";
+import { audioForText, playAudio, playText } from "../services/audio.js";
 
 export function audioBtn(file) {
   if (!file) return el("span");
-  return el("button", { class: "play", title: "播放", onclick: () => playAudio(file) }, "🔊");
+  return el("button", { class: "play", title: "播放语音", onclick: () => playAudio(file) }, "🔊");
 }
 
 /** @typedef {{w: string, r?: string, a?: string | null}} SpokenWord */
 
 /** @param {SpokenWord} word */
 export function playWord(word) {
-  if (word.a) playAudio(word.a);
-  else speak(word.r || word.w);
+  const text = word.r || word.w;
+  const file = word.a || audioForText(word.w) || audioForText(text);
+  playText(text, { audio: file });
 }
 
 /** @param {SpokenWord} word */
 export function wordButton(word) {
+  const file = word.a || audioForText(word.w) || audioForText(word.r || word.w);
   return el("button", {
-    class: "play", title: word.a ? "播放单词录音" : "系统语音朗读单词",
+    class: "play", title: file ? "播放单词语音" : "系统语音朗读单词",
     onclick: (e) => { e.stopPropagation(); playWord(word); },
-  }, word.a ? "▶" : "🗣");
+  }, file ? "▶" : "🗣");
 }
 
-/** @param {string} text */
-export function slowButton(text) {
+/** @param {string} text @param {string | null} [audio] */
+export function slowButton(text, audio = null) {
   return el("button", {
-    class: "play", title: "慢速",
-    onclick: (e) => { e.stopPropagation(); speak(text, { rate: 0.6 }); },
+    class: "play", title: "慢速朗读",
+    onclick: (e) => {
+      e.stopPropagation();
+      const file = audio || audioForText(text);
+      playText(text, { audio: file, rate: file ? 0.7 : 0.6 });
+    },
   }, "🐢");
 }

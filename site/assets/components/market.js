@@ -5,7 +5,7 @@ import { food } from "./menu-art.js";
 import { readNotes } from "../storage/journal.js";
 import { readTrip, saveTrip } from "../storage/market.js";
 import { shops, menu, order, pieces, budget, ledger, yen, dayOf, dailyBudget, previewOrder } from "../domain/market.js";
-import { speak } from "../services/tts.js";
+import { playText } from "../services/audio.js";
 
 // 只为本段场景的日语加注音，传给朗读服务的仍是原文。
 const readings = { 二つ: "ふたつ", 一つ: "ひとつ", 何: "なに", 食: "た", 水: "みず", 欲: "ほ", 魚: "さかな", 肉: "にく",
@@ -19,7 +19,7 @@ function ja(text) {
   return el("span", { class: "jp", lang: "ja" }, text.split(pattern).map(part =>
     readings[part] ? el("ruby", {}, part, el("rt", {}, readings[part])) : part));
 }
-const voice = text => el("button", { class: "shop-voice", title: "朗读日文", onclick: () => speak(text) }, "▶ ", ja(text));
+const voice = (text, role = "default") => el("button", { class: "shop-voice", title: "朗读日文", onclick: () => playText(text, { role }) }, "▶ ", ja(text));
 const picture = key => el("span", { class: "food-art", html: food(key) });
 const link = (id, label) => el("a", { href: "#/unit/" + id }, label + " →");
 const countBag = bag => Object.values(bag).reduce((n, qty) => n + qty, 0);
@@ -109,7 +109,8 @@ export async function marketScene(id, signal) {
     info.open = trip.mode === "guide";
     return info;
   };
-  const prompt = (jp, zh) => el("div", { class: "shop-prompt" }, voice(jp),
+  const promptRole = id === "u025" || id === "u031" ? "mio" : "male";
+  const prompt = (jp, zh, role = promptRole) => el("div", { class: "shop-prompt" }, voice(jp, role),
     el("details", {}, el("summary", {}, "看译文"), zh));
   card.append(el("div", { class: "shop-head" },
     el("div", {}, el("small", {}, "第 " + day + " 天　" + time + "　/　" + place), el("b", { class: "jp" }, shop)), wallet), body);
@@ -140,7 +141,7 @@ export async function marketScene(id, signal) {
     body.replaceChildren(el("div", { class: "shop-letter" },
       el("span", { class: "mio-face", html: portrait("smile") }),
       el("div", {}, el("b", {}, "澪寄来的晨间消息"), el("div", { class: "small" }, greeting + "下午三点，老地方「花」见！"))),
-      prompt("おはよう！今日は一人で大丈夫？", "早上好！今天一个人没问题吗？"),
+      prompt("おはよう！今日は一人で大丈夫？", "早上好！今天一个人没问题吗？", "mio"),
       el("div", { class: "shop-grid" }, [
         ["solo", "はい、大丈夫です。", "自己试试"], ["guide", "ちょっと心配です。", "默认展开提示"],
       ].map(([key, jp, desc]) => el("button", { onclick: () => setMode(key) }, ja(jp), el("small", {}, desc)))),
@@ -309,8 +310,8 @@ export async function marketScene(id, signal) {
     const reply = postcard
       ? el("div", { class: "shop-letter postcard-reply" },
         el("span", { class: "mio-face", html: portrait("smile") }),
-        el("div", {}, el("b", { class: "small" }, "澪的回信"), voice(item.reply)))
-      : el("div", {}, id === "u025" ? "澪　" : "店员　", voice(item.reply));
+        el("div", {}, el("b", { class: "small" }, "澪的回信"), voice(item.reply, "mio")))
+      : el("div", {}, id === "u025" ? "澪　" : "店员　", voice(item.reply, id === "u025" ? "mio" : "male"));
     area.replaceChildren(el("div", { class: "shop-receipt" },
       el("div", { class: "shop-pay" }, el("b", {}, item.label),
         postcard ? el("span", { class: "tea-stamp jp", lang: "ja" }, "木の葉") : el("b", {}, amount(item.cost))),
@@ -327,7 +328,7 @@ export async function marketScene(id, signal) {
     if (day === 2 && receipts.length === stops(day).length) area.append(challenge());
     if (id === "u026" && receipts.length === 6) {
       area.append(el("div", { class: "shop-finale" }, el("b", {}, "15:00　澪的留言"),
-        voice("今日はありがとう！"), "早上你一个人走进面包店，下午已经能替我们两个人点单了。"));
+        voice("今日はありがとう！", "mio"), "早上你一个人走进面包店，下午已经能替我们两个人点单了。"));
     }
   }
   if (id === "u021" && !trip.mode) welcome();

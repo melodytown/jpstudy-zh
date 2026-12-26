@@ -16,13 +16,15 @@ export function readSource(root) {
   const entries = fs.existsSync(mediaDir) ? fs.readdirSync(mediaDir, { withFileTypes: true }) : [];
   const media = new Set(entries.filter(e => e.isFile() && e.name !== "manifest.json"
     && (!wanted || Object.hasOwn(wanted, e.name))).map(e => e.name));
+  const ttsAudioPath = path.join(root, "site/data/tts-audio.json");
+  const ttsAudio = fs.existsSync(ttsAudioPath) ? JSON.parse(fs.readFileSync(ttsAudioPath, "utf8")) : null;
   const source = {
     stages: read("content/curriculum-stages.json").stages,
     missions: Object.assign({}, ...["first-act", "market", "coast", "aoba"].map(name => "content/" + name + "-missions.json")
       .filter(file => fs.existsSync(path.join(root, file))).map(file => read(file))),
     words: read("data/words.json", deBold), units: read("data/units.json", deBold),
     grammar: read("data/grammar.json", deBold), grammarZh: read("content/grammar-zh.json"),
-    examplesZh: read("content/grammar-examples-zh.json"), phrases: read("content/phrases.json"), media,
+    examplesZh: read("content/grammar-examples-zh.json"), phrases: read("content/phrases.json"), media, ttsAudio,
   };
   return { source, mediaSrc: packaged ? mediaSrc : null };
 }
@@ -35,7 +37,7 @@ export function writeSiteData(root, out) {
   for (const [name, data] of files) {
     const target = path.join(out, name);
     if (name === "phrases.json") {
-      fs.copyFileSync(path.join(root, "content", name), target);
+      fs.writeFileSync(target, JSON.stringify(data, null, 2) + "\n");
       continue;
     }
     const json = JSON.stringify(data);

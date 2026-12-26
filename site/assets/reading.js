@@ -6,6 +6,7 @@ import { el } from "./core/dom.js";
 import { getJSON } from "./core/resources.js";
 import { wordButton, slowButton, audioBtn } from "./components/audio-button.js";
 import { wordIndex } from "./domain/dictionary.js";
+import { ensureTtsAudio, audioForText } from "./services/audio.js";
 import { speak } from "./services/tts.js";
 const LEVELS = ["全部", "N5", "N4", "N3", "N2", "N1"];
 let bubble = null;
@@ -75,6 +76,7 @@ async function openRead(view, index, signal, unitId, chapterId) {
   const [unit, dict] = await Promise.all([
     getJSON(`data/units/${unitId}.json`),
     wordIndex(),
+    ensureTtsAudio(),
   ]);
   if (signal?.aborted) return;
   view.textContent = "";
@@ -97,11 +99,12 @@ async function openRead(view, index, signal, unitId, chapterId) {
 
   const text = view.querySelector(".rd-text");
   for (const s of unit.sentences) {
+    const file = s.audio || audioForText(s.ja);
     const p = el("div", { class: "rd-p" });
     p.append(glossSpans(s.ja, dict));
     p.append(el("div", { class: "row", style: "margin-top:2px" },
-      s.audio ? audioBtn(s.audio) : el("button", { class: "play", onclick: () => speak(s.ja) }, "🗣"),
-      slowButton(s.ja),
+      file ? audioBtn(file) : el("button", { class: "play", onclick: () => speak(s.ja) }, "🗣"),
+      slowButton(s.ja, file),
       el("span", { class: "dim small" }, s.zh)));
     text.append(p);
   }

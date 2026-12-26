@@ -433,7 +433,15 @@ progress { width: 100%; height: 10px; accent-color: var(--cta); }
 .ktable th.dan { font-family: var(--font-jp); font-size: 13px; color: var(--ink); font-weight: 800; }
 .ktable th.gyo { font-family: var(--font-jp); font-size: 13px; color: var(--accent); font-weight: 800; padding-right: 8px; white-space: nowrap; }
 .ktable-title { margin: 18px 0 6px; }
-.ktable-note { font-size: 12px; color: var(--muted); margin: 2px 0 8px; }
+.ktable-note { font-size: 12px; color: var(--muted); margin: 2px 0 8px; display: flex; align-items: center; gap: 6px; }
+.kcell-inline {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px;
+  font-size: 13px; font-weight: 700; color: var(--ink);
+  background: var(--panel); border: 1.5px solid var(--line2); border-bottom-width: 3px;
+  border-radius: 10px; cursor: pointer;
+}
+.kcell-inline:hover { border-color: var(--edge); background: var(--warn-soft); color: var(--accent); }
+.kcell-inline:active { transform: translateY(1px); }
 /* u000 五十音课：目标/要点行 */
 .goal-row { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0; }
 .goal-ic { width: 28px; height: 28px; border-radius: 10px; background: var(--butter); color: #151B31; border: 1.5px solid var(--edge);
