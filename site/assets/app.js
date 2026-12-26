@@ -1,8 +1,9 @@
-// SPA 路由壳：hash 路由 + 共用侧栏/tabbar 外壳
+// SPA 路由壳：hash 路由 + 双层分组居中滑轨导航外壳
 // 结构对齐参考站 js/app.js 的路由模式（ROUTES 正则表 + 视图容器 + 导航高亮 + 到期徽标）
-import { $, $$ } from "./core/dom.js";
+import { $ } from "./core/dom.js";
 import { createRouter } from "./core/router.js";
 import { mountRuntimeNotice } from "./core/runtime.js";
+import { initNavRail } from "./components/nav-rail.js";
 import { cardSummary } from "./domain/review/cards.js";
 import { reviewCount } from "./domain/review/queue.js";
 import { stopPlayback } from "./services/audio.js";
@@ -16,8 +17,8 @@ const ROUTES = [
   { re: /^#\/unit\/(u\d+)$/, nav: "units", title: (m) => `日本語 · ${m[1]}`, load: () => import("./unit.js"), args: (m) => ({ id: m[1] }) },
   { re: /^#\/challenge\/(c\d{2})$/, nav: "units", title: (m) => `日本語 · 御朱印挑战 ${m[1]}`, load: () => import("./challenge.js"), args: (m) => ({ id: m[1] }) },
   { re: /^#\/review$/, nav: "review", title: "日本語 · 复习", load: () => import("./review.js") },
-  { re: /^#\/kana$/, nav: "", title: "日本語 · 五十音", load: () => import("./kana.js") },
-  { re: /^#\/about$/, nav: "", title: "日本語 · 关于", load: () => import("./about.js") },
+  { re: /^#\/kana$/, nav: "kana", title: "日本語 · 五十音", load: () => import("./kana.js") },
+  { re: /^#\/about$/, nav: "about", title: "日本語 · 关于", load: () => import("./about.js") },
   { re: /^#\/favorites$/, nav: "favorites", title: "日本語 · 收藏", load: () => import("./favorites.js") },
   { re: /^#\/grammar$/, nav: "grammar", title: "日本語 · 语法手册", load: () => import("./grammar.js") },
   { re: /^#\/grammar\/([\w-]+)$/, nav: "grammar", title: "日本語 · 语法手册", load: () => import("./grammar.js"), args: (m) => ({ id: m[1] }) },
@@ -28,10 +29,10 @@ const ROUTES = [
   { re: /^#\/settings$/, nav: "settings", title: "日本語 · 设置", load: () => import("./settings.js") },
 ];
 
+const navRail = initNavRail();
+
 function highlightNav(key) {
-  for (const a of $$("#nav a, #tabbar a")) {
-    a.classList.toggle("on", !!key && a.dataset.route === key);
-  }
+  navRail.highlight(key);
 }
 
 // 待复习徽标：与复习页「剩余」同口径——到期卡 + 本轮新卡额度；复习中传入实时剩余数
@@ -45,22 +46,15 @@ async function updateDue(explicit = undefined, summary = undefined) {
       if (request !== badgeRequest) return;
       n = reviewCount(st);
     }
-    for (const id of ["nav-due", "tab-due"]) {
+    for (const id of ["nav-due", "tab-due", "summon-due"]) {
       const badge = document.getElementById(id);
       if (!badge) continue;
       badge.hidden = !n;
       badge.textContent = n || "";
     }
+    navRail.syncLayout();
   } catch {}
 }
-
-// 移动端「更多」抽屉
-const sheet = $("#more-sheet");
-$$("#tabbar a[data-more]").forEach((a) =>
-  a.addEventListener("click", (e) => { e.preventDefault(); sheet?.classList.toggle("open"); }));
-sheet?.addEventListener("click", (e) => {
-  if (e.target.tagName === "A" || e.target === sheet) sheet.classList.remove("open");
-});
 
 initSpeech();
 mountRuntimeNotice();

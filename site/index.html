@@ -22,57 +22,82 @@
 </head>
 <body>
 <div id="app">
-  <aside id="sidebar">
-    <a class="logo" href="#/">
-      <div class="logo-mark"></div>
-      <div class="logo-text">日本語<span>日常日语，一站就够了</span></div>
-    </a>
-    <nav id="nav">
-      <a href="#/" data-route="home"><i class="nb"></i>首页 <em>ホーム</em></a>
-      <a href="#/units" data-route="units"><i class="nb sq"></i>课程 <em>コース</em></a>
-      <a href="#/review" data-route="review"><i class="nb tri"></i>复习 <em>ふくしゅう</em><span class="due" id="nav-due" hidden></span></a>
-      <a href="#/favorites" data-route="favorites"><i class="nb dia"></i>收藏 <em>おきにいり</em></a>
-      <a href="#/chat" data-route="chat"><i class="nb"></i>对话 <em>かいわ</em></a>
-      <a href="#/grammar" data-route="grammar"><i class="nb sq"></i>语法 <em>ぶんぽう</em></a>
-      <a href="#/phrases" data-route="phrases"><i class="nb dia"></i>短语 <em>フレーズ</em></a>
-      <a href="#/listening" data-route="listening"><i class="nb tri"></i>听力 <em>ちょうかい</em></a>
-      <a href="#/reading" data-route="reading"><i class="nb dia"></i>阅读 <em>どくかい</em></a>
-      <a href="#/search" data-route="search"><i class="nb"></i>检索 <em>けんさく</em></a>
-      <a href="#/settings" data-route="settings"><i class="nb sq"></i>设置 <em>せってい</em></a>
-    </nav>
-    <div class="side-foot">
-      <div><a href="#/kana">五十音</a><a href="#/about">关于</a></div>
-      <div class="legend">
-        词性：<b style="background:var(--accent)"></b>名
-        <b style="background:var(--ok)"></b>动
-        <b style="background:var(--warn)"></b>形
-        <br>音调：<b style="background:var(--ruby);border-radius:50%"></b>① 高起
-        <b style="background:var(--ruby);border-radius:50%"></b>⓿ 低起
+  <header id="topbar">
+    <div class="top-brand">
+      <a class="logo" href="#/">
+        <div class="logo-mark"></div>
+        <div class="logo-text">日本語<span>日常日语，一站就够了</span></div>
+      </a>
+      <span id="mobile-crumb" class="mobile-crumb" aria-live="polite">首页</span>
+    </div>
+
+    <div class="rail-column">
+      <nav id="nav" class="rail-track" role="tablist" aria-label="主导航">
+        <div id="nav-ghost" class="rail-ghost" aria-hidden="true"></div>
+        <div id="nav-thumb" class="rail-thumb" aria-hidden="true"></div>
+        <a href="#/" data-group="home" role="tab"><i class="nb"></i><span>首页</span></a>
+        <a href="#/units" data-group="learn" role="tab"><i class="nb sq"></i><span>学习</span></a>
+        <a href="#/review" data-group="review" role="tab"><i class="nb tri"></i><span>复习</span><span class="due" id="nav-due" hidden></span></a>
+        <a href="#/grammar" data-group="library" role="tab"><i class="nb dia"></i><span>手册</span></a>
+        <a href="#/favorites" data-group="mine" role="tab"><i class="nb"></i><span>我的</span></a>
+      </nav>
+
+      <div id="sub-collapse" class="sub-rail-collapse">
+        <div>
+          <nav id="sub-nav" class="sub-rail" role="tablist" aria-label="二级导航">
+            <div id="sub-ghost" class="sub-ghost" aria-hidden="true"></div>
+            <div id="sub-thumb" class="sub-thumb" aria-hidden="true"></div>
+            <div id="sub-slot" class="sub-items-slot"></div>
+          </nav>
+        </div>
       </div>
     </div>
-  </aside>
+
+    <div class="top-actions">
+      <a href="#/search" class="icon-pill" data-route="search" aria-label="检索" title="检索">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="action-label">检索</span>
+      </a>
+      <a href="#/settings" class="icon-pill" data-route="settings" aria-label="设置" title="设置">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </a>
+    </div>
+  </header>
 
   <main id="main"><div class="empty">加载中…</div></main>
 </div>
 
-<nav id="tabbar">
-  <a href="#/" data-route="home"><i class="nb"></i>首页</a>
-  <a href="#/units" data-route="units"><i class="nb sq"></i>课程</a>
-  <a href="#/review" data-route="review"><i class="nb tri"></i>复习<span class="due" id="tab-due" hidden></span></a>
-  <a href="#" data-more><i class="nb dia"></i>更多</a>
-</nav>
-<div id="more-sheet">
-  <div class="handle"></div>
-  <a href="#/favorites">收藏</a>
-  <a href="#/chat">对话</a>
-  <a href="#/grammar">语法</a>
-  <a href="#/phrases">短语</a>
-  <a href="#/listening">听力</a>
-  <a href="#/reading">阅读</a>
-  <a href="#/search">检索</a>
-  <a href="#/kana">五十音</a>
-  <a href="#/settings">设置</a>
-  <a href="#/about">关于</a>
+<div id="mobile-dock" aria-hidden="true">
+  <button type="button" id="m-pull-handle" class="m-pull-handle" aria-label="下滑或点击收起导航栏">
+    <span class="m-pull-bar" aria-hidden="true"></span>
+    <span class="m-pull-text">下滑收起</span>
+  </button>
+
+  <div id="m-sub-collapse" class="m-sub-collapse">
+    <div>
+      <nav id="m-sub-nav" class="m-sub-rail" role="tablist" aria-label="移动端二级导航">
+        <div id="m-sub-thumb" class="m-sub-thumb" aria-hidden="true"></div>
+        <div id="m-sub-slot" class="m-sub-slot"></div>
+      </nav>
+    </div>
+  </div>
+
+  <nav id="tabbar" class="m-rail" role="tablist" aria-label="移动端主导航">
+    <div id="tab-thumb" class="m-thumb" aria-hidden="true"></div>
+    <a href="#/" data-group="home" role="tab"><i class="nb"></i><span>首页</span></a>
+    <a href="#/units" data-group="learn" role="tab"><i class="nb sq"></i><span>学习</span></a>
+    <a href="#/review" data-group="review" role="tab"><i class="nb tri"></i><span>复习</span><span class="due" id="tab-due" hidden></span></a>
+    <a href="#/grammar" data-group="library" role="tab"><i class="nb dia"></i><span>手册</span></a>
+    <a href="#/favorites" data-group="mine" role="tab"><i class="nb"></i><span>我的</span></a>
+  </nav>
+</div>
+
+<div id="m-summon-zone" class="m-summon-zone">
+  <button type="button" id="m-summon-btn" class="m-summon-btn" aria-label="上滑或点击呼出导航栏" aria-expanded="false">
+    <span class="m-summon-bar" aria-hidden="true"></span>
+    <span class="m-summon-label">上滑导航</span>
+    <span class="due" id="summon-due" hidden></span>
+  </button>
 </div>
 
 <script type="module" src="assets/app.js"></script>
