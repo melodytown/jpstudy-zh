@@ -2,10 +2,7 @@ import { el } from "../core/dom.js";
 import { summer, summerIds } from "../domain/aoba.js";
 
 // 咲的发髻和叶形发夹在门口、试饮台和茶会上保持一致。
-export function sakiFace() {
-  return el("span", { class: "mio-face", "aria-hidden": "true", html: `<svg viewBox="0 0 72 72">
-    <circle cx="36" cy="36" r="36" fill="#ffdea4"/>
-    <ellipse cx="36" cy="35" rx="26" ry="28" fill="#492d30"/>
+export const sakiDrawing = `<ellipse cx="36" cy="35" rx="26" ry="28" fill="#492d30"/>
     <circle cx="48" cy="13" r="12" fill="#492d30"/>
     <path d="M9 74Q13 53 36 53T63 74" fill="#287469"/>
     <path d="M25 56l11 15 10-15" fill="#fff5cf"/>
@@ -14,7 +11,12 @@ export function sakiFace() {
     <path d="M31 46q5 9 10 0Z" fill="#b74345"/>
     <g fill="#eb8f71"><ellipse cx="23" cy="45" rx="4" ry="2"/><ellipse cx="49" cy="45" rx="4" ry="2"/></g>
     <path d="M52 26Q41 24 46 15Q54 18 52 26Q56 15 63 21Q61 27 52 26Z" fill="#84c79a"/>
-    <circle cx="52" cy="26" r="3" fill="#ffcf46"/></svg>` });
+    <circle cx="52" cy="26" r="3" fill="#ffcf46"/>`;
+
+export function sakiFace() {
+  return el("span", { class: "mio-face", "aria-hidden": "true", html: `<svg viewBox="0 0 72 72">
+    <circle cx="36" cy="36" r="36" fill="#ffdea4"/>
+    ${sakiDrawing}</svg>` });
 }
 
 const repeat = (n, draw) => Array.from({ length: n }, (_, i) => draw(i)).join("");
@@ -30,7 +32,7 @@ const keys = `<rect x="-53" y="-21" width="106" height="50" rx="5" fill="#302338
   ${repeat(12,i=>`<rect x="${-48+i*8}" y="2" width="7.6" height="20" fill="#fff0cf"/>`)}
   ${[1,2,4,5,6,8,9,11].map(i=>`<rect x="${-50+i*8}" y="1" width="5" height="13" fill="#2c1b2f"/>`).join("")}
   <path d="M-40 29v9m80-9v9" stroke="#392334" stroke-width="7"/>`;
-const camera = `<path d="M-38-18h20l6-12h24l6 12h20v48h-76Z" fill="#48344b"/>
+export const camera = `<path d="M-38-18h20l6-12h24l6 12h20v48h-76Z" fill="#48344b"/>
   <path d="M-38-10h76V5h-76Z" fill="#d2aca0"/><circle r="22" cy="5" fill="#fff5d8"/><circle r="17" cy="5" fill="#314565"/>
   <circle r="9" cy="5" fill="#449693"/><circle cx="-5" cy="-1" r="4" fill="#ffecca"/>`;
 function drink(coffee, sugar) {

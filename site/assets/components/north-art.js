@@ -1,9 +1,10 @@
 import { el } from "../core/dom.js";
+import { detourIds, entry } from "../domain/detour.js";
 import { north, northIds, cities, exits } from "../domain/north.js";
 
 const repeat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join("");
 const at = (x, y, k, shape) => `<g transform="translate(${x} ${y}) scale(${k})">${shape}</g>`;
-const pine = `<path d="M-4 0v-38h8V0Z" fill="#473d47"/><path d="M0-83l18 34h-7l15 24h-9l15 17h-64l15-17h-9l15-24h-7Z" fill="#246467"/>
+export const pine = `<path d="M-4 0v-38h8V0Z" fill="#473d47"/><path d="M0-83l18 34h-7l15 24h-9l15 17h-64l15-17h-9l15-24h-7Z" fill="#246467"/>
   <path d="M0-83l18 34h-7l15 24h-9l15 17H0Z" fill="#144455"/>
   <path d="M0-83l11 22-10-6-8 6Z" fill="#fff4da"/>`;
 const clock = `<path d="M-82-1v-65H82v64Z" fill="#f5dbb0"/>
@@ -23,7 +24,7 @@ const canal = `<path d="M0 117H480V180H0Z" fill="#498b9b"/>
     <path d="M-30-38h14v16h-14Zm28 0h14v16H-2Zm28 0h14v16H26Z" fill="#ffcf78"/>`))}
   ${repeat(6,i=>at(454-i*24,147-i*6,1-i*.12,'<path d="M-2 0v-55h4V0Z" fill="#274359"/><path d="M-8-55h16l-3 16h-10Z" fill="#ffe19d" stroke="#274359" stroke-width="3"/>'))}
   ${repeat(16,i=>`<path d="M${112+i*59%230} ${170-i*7%32}h${9+i%4*7}" stroke="#ffda90" stroke-width="2"/>`)}`;
-const train = `<path d="M0-42h273q23 0 40 38H0Z" fill="#fff6d8"/>
+export const train = `<path d="M0-42h273q23 0 40 38H0Z" fill="#fff6d8"/>
   <path d="M0-35h280q11 2 20 18H0Z" fill="#235265"/>
   <path d="M0-15h305l3 5H0Z" fill="#da5d42"/>
   ${repeat(12,i=>`<path d="M${i*23+3}-35v18" stroke="#fff6d8" stroke-width="4"/>`)}
@@ -66,6 +67,23 @@ export function ticket(visits, compact = false) {
         el("a", { href: "#/unit/" + id, class: visits[id] ? "visited" : "",
           "aria-label": id.slice(1) + " " + north[id].goal + (visits[id] ? " 已到访" : "") },
           el("b", {}, visits[id] ? "✓" : String(i+1)), ["约定","认路","装票","会合","午餐"][i]))));
+}
+
+export function itinerary(visits, compact = false) {
+  const pages = [
+    ["入住", "u063", "u064", "u065", "u066"],
+    ["改道", "u067", "u068", "u069", "u070", "u071"],
+    ["返程", "u072", "u073"],
+  ];
+  return el("section", { class: "north-ticket detour-book", "aria-label": "北海道旅行手记" },
+    compact ? null : vista(visits.u058, true),
+    el("div", { class: "north-dest" }, el("b", {}, (cities[visits.u058] || "北海道") + " · 旅行手记"),
+      el("span", {}, "063 — 073")),
+    pages.map(([title, ...ids]) => el("div", { class: "detour-row" }, el("b", {}, title),
+      el("div", {}, ids.map(id => el("a", { href: "#/unit/" + id, class: visits[id] ? "visited" : "" },
+        entry(visits, id) || id.slice(1)))))),
+    compact ? el("a", { class: "north-return", href: "#/aoba/detour" },
+      "翻开旅行手记 · " + detourIds.filter(id => visits[id]).length + " / " + detourIds.length + " →") : null);
 }
 
 export function envelope(color, packed, sealed = false) {

@@ -82,6 +82,8 @@ const art = {
   coffee: cup("#59301f"), tea: cup("#ad531e"), cold: glass("#98b74e", "#c2d36c"),
 };
 
+export const dishDrawing = key => art[key];
+
 export function food(key) {
-  return `<svg aria-hidden="true" viewBox="0 0 120 80"><ellipse cx="60" cy="68" rx="43" ry="6" fill="#582e19" opacity=".12"/>${art[key]}</svg>`;
+  return `<svg aria-hidden="true" viewBox="0 0 120 80"><ellipse cx="60" cy="68" rx="43" ry="6" fill="#582e19" opacity=".12"/>${dishDrawing(key)}</svg>`;
 }

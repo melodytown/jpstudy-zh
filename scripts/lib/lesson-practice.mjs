@@ -99,6 +99,11 @@ function missionRound(round, chapter, unitMap) {
     const error = () => { throw Error(title + " 第 " + (i + 1) + " 步配置不正确"); };
     if (!place || !prompt || !(audio || clue) || unitId < start || unitId > end || (!ref && unitId !== "u000")) error();
     const context = { place, clue, unitId, reviewTitle: ref?.lesson?.title ?? "从假名读到站牌" };
+    if (step.relatedUnitId) {
+      const other = unitMap.get(step.relatedUnitId);
+      if (!other?.lesson || step.relatedUnitId === unitId || step.relatedUnitId < start || step.relatedUnitId > end) error();
+      context.related = { unitId: step.relatedUnitId, reviewTitle: other.lesson.title };
+    }
     const seed = hashSeed(title + i);
     if (model) {
       if (i !== steps.length - 1 || !clue) error();

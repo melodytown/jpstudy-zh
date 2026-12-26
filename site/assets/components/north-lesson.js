@@ -1,10 +1,13 @@
 import { el } from "../core/dom.js";
+import { detour, detourIds } from "../domain/detour.js";
+import { detourArt } from "./detour-art.js";
+import { detourLesson } from "./detour-lesson.js";
 import { north, northIds, cities, exits, meeting } from "../domain/north.js";
 import { readTown, saveTown } from "../storage/aoba.js";
 import { townNav } from "../aoba.js";
 import { ja, voice, note, pair, cue, listening, journeyControls } from "./travel-ui.js";
 import { food } from "./menu-art.js";
-import { vista, envelope, ticket, dispenser } from "./north-art.js";
+import { vista, envelope, ticket, itinerary, dispenser } from "./north-art.js";
 import { saki } from "./summer-lesson.js";
 
 const dish = key => el("span", { class: "food-art", html: food(key) });
@@ -15,13 +18,15 @@ export async function northScene(id, signal) {
   try { ({ visits } = await readTown()); }
   catch { return note("暂时无法读取旅行票，仍可以学习下方课程。"); }
   if (signal.aborted) return null;
-  const place = north[id];
+  const continuation = Object.hasOwn(detour, id);
+  const place = north[id] ?? detour[id];
   const area = el("div", { class: "rail-area" });
   const status = el("div", { class: "shop-status", role: "status" });
-  const { button, primary, show, retry, ask, confirm } = journeyControls(id, signal, area, status, saved => {
+  const controls = journeyControls(id, signal, area, status, saved => {
     visits = saved.visits;
     receipt();
   }, (id, choice) => saveTown({ id, choice }));
+  const { button, show, retry, ask, confirm } = controls;
   const choose = (right, wrong, reason, next, reverse = false) =>
     ask(reverse ? [wrong, right] : [right, wrong], right, reason, next);
   const say = key => place.choices[key][1];
@@ -158,23 +163,27 @@ export async function northScene(id, signal) {
       pair(button("咲想泡热茶", () => pour("tea")), button("澪想喝凉水", () => pour("water"))));
   }
 
-  const begin = { u058: plan, u059: sign, u060: pack, u061: call, u062: water }[id];
+  const begin = continuation ? detourLesson(id, visits, controls) : { u058: plan, u059: sign, u060: pack, u061: call, u062: water }[id];
   function receipt() {
     const [label, jp, zh] = place.choices[visits[id]];
-    const next = northIds[northIds.indexOf(id) + 1];
-    show(ticket(visits, true), el("div", { class: "rail-record" },
+    const ids = [...northIds, ...detourIds];
+    const next = ids[ids.indexOf(id) + 1];
+    show(continuation ? itinerary(visits, true) : ticket(visits, true), el("div", { class: "rail-record" },
       el("b", {}, "已记入行程 · " + label), voice(jp),
       el("details", { class: "small" }, el("summary", {}, "看译文"), zh)),
       id === "u061" ? cue("じゃあ、{私|わたし}が{予約|よやく}しておきますね。", "那我提前订好位吧。") : null,
       id === "u062" ? saki("みんなで{食|た}べる{昼|ひる}ご{飯|はん}は{最高|さいこう}ですね。", "大家一起吃午饭，真是太棒了。") : null,
+      id === "u062" ? el("a", { class: "north-return", href: "#/aoba/home" }, "回公寓看旅行票 →") : null,
+      id === "u073" ? cue("また{北海道|ほっかいどう}に{来|き}てくださいね。", "下次再来北海道呀。") : null,
+      id === "u073" ? el("a", { class: "small", href: "#/aoba/exhibit" }, "下一篇 · 回青叶町办摄影展 →") : null,
       note("下方还有课文和练习。完成本课后，新词才会加入复习。"),
-      pair(button("再练一次", begin), el("a", { class: "btn", href: next ? "#/unit/" + next : "#/aoba/home" },
-        next ? "下一站 · " + north[next].place + " →" : "回公寓看旅行票 →")));
+      pair(button("再练一次", begin), el("a", { class: "btn", href: next ? "#/unit/" + next : "#/challenge/c06" },
+        next ? "下一站 · " + (north[next] ?? detour[next]).place + " →" : "挑战「医」印 →")));
   }
   if (visits[id]) receipt();
   else begin();
   return el("section", { class: "rail aoba-scene north-scene", "aria-label": "北海道之约 · " + place.place },
     el("div", { class: "rail-head" }, el("div", {}, el("small", {}, "北海道　／　" + place.jp),
       el("h3", {}, place.place)), el("b", { class: "aoba-num" }, id.slice(1))),
-    el("div", { class: "rail-body" }, area, status), townNav("north"));
+    el("div", { class: "rail-body" }, continuation ? detourArt(id, visits) : null, area, status), townNav(continuation ? "detour" : "north"));
 }

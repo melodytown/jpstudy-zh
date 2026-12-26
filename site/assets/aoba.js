@@ -1,5 +1,8 @@
+import { exhibitIds } from "./domain/exhibit.js";
+import { exhibitArt } from "./components/exhibit-art.js";
 import { northIds } from "./domain/north.js";
-import { ticket } from "./components/north-art.js";
+import { detourIds } from "./domain/detour.js";
+import { ticket, itinerary } from "./components/north-art.js";
 import { el } from "./core/dom.js";
 import { town, defaults, furnishings, streetIds, summerIds, outingIds } from "./domain/aoba.js";
 import { readTown, saveTown } from "./storage/aoba.js";
@@ -13,14 +16,18 @@ import { cue, voice } from "./components/travel-ui.js";
 export function townNav(current = "") {
   return el("nav", { class: "aoba-nav", "aria-label": "青叶町" },
     [["map", "#/aoba", "街区地图"], ["summer", "#/aoba/summer", "夏夜茶会"], ["outing", "#/aoba/outing", "夏日远足"], ["north", "#/aoba/north", "北海道之约"],
-      ["home", "#/aoba/home", "我的公寓"], ["units", current === "north" ? "#/units/c06" : "#/units/c05", "第三幕课程"]]
+      ["detour", "#/aoba/detour", "临时改道"], ["exhibit", "#/aoba/exhibit", "摄影展"], ["home", "#/aoba/home", "我的公寓"], ["units", current === "exhibit" ? "#/units/c07" : current === "north" || current === "detour" ? "#/units/c06" : "#/units/c05", "第三幕课程"]]
       .map(([key, href, name]) => el("a", { href, "aria-current": current === key ? "page" : null }, name)));
 }
 
 const townIds = Object.keys(town);
 const districts = {
-  north: { title: "北海道之约", ids: northIds, draw: ticket, href: "#/aoba/home", link: "回公寓看旅行票",
+  exhibit: { title: "青叶町摄影展", ids: exhibitIds, draw: () => null, href: "#/challenge/c07", link: "挑战「礼」印",
+    intro: "从北海道回来的路上，咲想把旅行照片办成展览。选一幅画进入场景，听懂一句话，再决定你想怎样回应。" },
+  north: { title: "北海道之约", ids: northIds, draw: ticket, href: "#/aoba/detour", link: "继续去酒店",
     intro: "选一座城市，和咲一起去找澪。旅行票会记下每一站的决定。车站出口和行程为课堂情境。" },
+  detour: { title: "临时改道", ids: detourIds, draw: itinerary, href: "#/challenge/c06", link: "挑战「医」印",
+    intro: "在北海道住一晚。咲临出门时不太舒服，陪她核实门诊，再和澪约好返程见面的地方。班次和门诊均为虚构练习。" },
   map: { title: "青叶町", ids: streetIds, draw: townMap, href: "#/aoba/summer", link: "去夏夜茶会",
     intro: "点建筑进入对应的日语场景。到访记录与课程完成进度分开保存。" },
   summer: { title: "夏夜茶会", ids: summerIds, draw: summerMap, href: "#/aoba/outing", link: "出发去远足",
@@ -41,8 +48,9 @@ function district(state, route) {
       next ? lessonLink(next, "去" + town[next].place)
         : el("a", { href }, link + " →")),
     el("p", { class: "small dim" }, intro),
-    el("div", { class: "aoba-directory" }, ids.map(id =>
+    el("div", { class: route === "exhibit" ? "aoba-directory exhibit-grid" : "aoba-directory" }, ids.map(id =>
       el("a", { href: "#/unit/" + id },
+        route === "exhibit" ? exhibitArt(id, visits) : null,
         el("span", { class: "aoba-num" }, id.slice(1)),
         el("b", {}, town[id].goal), el("small", { class: visits[id] ? "visited" : "" }, visits[id] ? "已到访" : town[id].place)))));
 }
@@ -101,6 +109,9 @@ async function home(state, signal) {
     state.visits.u047 && !state.visits.u053 ? cue("おじゃまします！　" + greeting[0], "打扰啦！" + greeting[1]) : null,
     controls, message,
     northIds.some(key => state.visits[key]) ? ticket(state.visits, true) : null,
+    state.visits.u090 ? el("section", { class: "summer-print" }, exhibitArt("u090", state.visits),
+      lessonLink("u090", "青叶町摄影展 · 谢幕合影")) : null,
+    detourIds.some(key => state.visits[key]) ? itinerary(state.visits, true) : null,
     state.visits.u057 ? postcard(state.visits) : null,
     state.visits.u053 ? el("section", { class: "summer-print" },
       summerArt("u053", state.visits),
@@ -117,7 +128,7 @@ export async function render(view, { id, signal }) {
   const route = id || "map";
   const body = inside ? await home(state, signal) : district(state, route);
   if (signal.aborted) return;
-  view.append(el("div", { class: "kicker" }, route === "north" ? "第三幕　街角住民　／　北海道" : "第三幕　街角住民　／　青葉町"),
+  view.append(el("div", { class: "kicker" }, route === "north" || route === "detour" ? "第三幕　街角住民　／　北海道" : "第三幕　街角住民　／　青葉町"),
     el("h1", { class: "page" }, inside ? "我的公寓" : districts[route].title),
     townNav(route), body);
 }

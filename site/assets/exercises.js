@@ -9,7 +9,7 @@ import { posLabel } from "./chinese.js";
 
 /**
  * @param {HTMLElement} container
- * @param {Array<{type:string, typeLabel?:string, place?:string, clue?:string, unitId?:string, reviewTitle?:string}>} source
+ * @param {Array<{type:string, typeLabel?:string, place?:string, clue?:string, unitId?:string, reviewTitle?:string, related?:{unitId:string, reviewTitle:string}}>} source
  * @param {{onFinish?: (score:number) => void, onRetry?: () => void, signal?: AbortSignal}} [options]
  */
 export function runExercises(container, source, { onFinish, onRetry, signal } = {}) {
@@ -112,8 +112,8 @@ export function runExercises(container, source, { onFinish, onRetry, signal } = 
     );
     if (missed.length) {
       card.append(el("div", { class: "mission-review" }, el("b", {}, "回到没答对的场景"),
-        missed.map(d => el("a", { href: "#/unit/" + d.unitId },
-          d.place + " · " + d.unitId.slice(1) + " " + d.reviewTitle + " →"))));
+        missed.flatMap(d => (d.related ? [d, d.related] : [d]).map(ref => el("a", { href: "#/unit/" + ref.unitId },
+          d.place + " · " + ref.unitId.slice(1) + " " + ref.reviewTitle + " →")))));
     }
     stage.append(card);
     onFinish?.(pct);

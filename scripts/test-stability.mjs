@@ -721,7 +721,7 @@ scenario("接话时可以只看中文提示，逐句揭晓，换角色后重新�
   assert.equal(await page.evaluate(() => document.body.scrollWidth), 320);
 });
 
-for (const id of ["c01", "c02", "c03", "c04", "c05"]) {
+for (const id of ["c01", "c02", "c03", "c04", "c05", "c06", "c07"]) {
   scenario(id + " 通关后次日换故事，失利保留印章、回看错题且不打卡", async page => {
     await page.route("https://**/*", r => r.abort());
     await page.setViewportSize({ width: 360, height: 780 });
@@ -740,7 +740,8 @@ for (const id of ["c01", "c02", "c03", "c04", "c05"]) {
         await page.locator(".mission-clue .kicker").filter({ hasText: d.place }).waitFor({ timeout: 4000 });
         assert.equal(await page.evaluate(() => document.body.scrollWidth), 360);
         if (d.options) {
-          const choice = round ? d.options.find(o => o !== d.answer) : d.answer;
+          const miss = round && !(id === "c07" && d === data.drills[0]);
+          const choice = miss ? d.options.find(o => o !== d.answer) : d.answer;
           await page.locator(".opts").getByText(choice, { exact: true }).click({ timeout: 4000 });
         } else if (d.type === "order") {
           let rest = d.answer;
@@ -754,7 +755,7 @@ for (const id of ["c01", "c02", "c03", "c04", "c05"]) {
         } else {
           await page.locator("textarea").fill(d.ja);
           await click("看答案");
-          await click("✓ 我写对了");
+          await click(round && id === "c07" ? "✗ 没写对" : "✓ 我写对了");
         }
         await click("下一题 →");
       }
@@ -762,8 +763,9 @@ for (const id of ["c01", "c02", "c03", "c04", "c05"]) {
     }
     await page.getByText(/本次 25%.*保留/).first().waitFor({ timeout: 4000 });
     assert.equal(await page.locator(".goshuin-win").count(), 0);
-    assert.deepEqual(await page.locator(".mission-review a").evaluateAll(links => links.map(a => a.hash)),
-      c.alternate.drills.slice(0, 6).map(d => "#/unit/" + d.unitId));
+    const missed = c.alternate.drills.slice(id === "c07" ? 1 : 0, 6).map(d => "#/unit/" + d.unitId);
+    if (id === "c07") missed.push("#/unit/u090", "#/unit/u089");
+    assert.deepEqual(await page.locator(".mission-review a").evaluateAll(links => links.map(a => a.hash)), missed);
     const state = await page.evaluate(async id => {
       const { passed, best, lastScore } = await (await import("/assets/domain/progress.js")).challengeForChapter(id);
       const { today, total } = await (await import("/assets/domain/checkin.js")).checkinState();
@@ -922,6 +924,153 @@ scenario("北海道之约五站连走，取票、出口、点餐和旅行票跨�
   assert.equal(await page.locator('.aoba-nav a[href="#/units/c06"]').count(), 1);
   await width();
 });
+
+scenario("临时改道十一站按班次改时刻，跳课重练保留旧选择，手记与挑战分开保存", async page => {
+  await page.route("https://**/*", r => r.abort());
+  await page.setViewportSize({ width: 320, height: 760 });
+  page.setDefaultTimeout(4000);
+  const area = page.locator(".north-scene .rail-area");
+  const pair = i => area.locator(".rail-pair button").nth(i).click();
+  const say = i => area.locator(".shop-answer").nth(i).click();
+  const wrong = async (i, reason) => {
+    await say(i);
+    assert.match(await page.locator(".north-scene .shop-status").innerText(), reason);
+  };
+  const width = async () => assert.equal(await page.evaluate(() => document.body.scrollWidth), 320);
+  const art = page.locator(".north-scene .detour-art");
+  const drawings = new Map();
+  const visit = async n => {
+    await page.evaluate(n => { location.hash = "#/unit/u0" + n; }, n);
+    await page.waitForFunction(n => document.title.startsWith("u0" + n) && document.querySelector(".north-scene"), n);
+    assert.ok(await art.getAttribute("aria-label"));
+    assert.equal(await art.locator("svg").getAttribute("viewBox"), "0 0 480 180");
+    drawings.set(n, await art.innerHTML());
+    await width();
+  };
+  const saved = async label => {
+    await area.locator(".rail-record").waitFor();
+    assert.match(await area.locator(".rail-record").innerText(), label);
+    await width();
+  };
+  await page.goto("/#/units/c06", { waitUntil: "domcontentloaded" });
+  await page.locator('.chapter a[href="#/aoba/detour"]').click();
+  await page.locator(".detour-book").waitFor();
+  assert.equal(await page.locator(".detour-row a").count(), 11);
+  await visit(71);
+  assert.match(await area.innerText(), /8:00 → 7:50/);
+  assert.match(await art.textContent(), /7:50/);
+  await visit(63);
+  await pair(0); await wrong(1, /静か/); await say(0); await say(1); await saved(/庭院房/);
+  await area.getByText("再练一次").click();
+  await pair(1); await say(1);
+  await visit(64);
+  assert.match(await area.innerText(), /庭院房/);
+  await pair(1); await say(1); await say(0); await saved(/湖边/);
+  await visit(65);
+  await pair(0); await say(1); await say(0); await saved(/沙拉/);
+  await visit(66);
+  await pair(0); await say(0); await say(1); await saved(/港口/);
+  await visit(67);
+  assert.match(await area.innerText(), /港口路线/);
+  await pair(1); await say(0); await say(1); await saved(/很疼/);
+  await visit(68);
+  await say(0); await pair(1); await say(1); await pair(1); await saved(/九点班车/);
+  await visit(69);
+  await say(1); await pair(1); await say(0); await pair(0); await saved(/确认出诊/);
+  await visit(70);
+  await wrong(0, /何時/); await say(1); await pair(0); await say(1); await say(0); await saved(/一楼右边/);
+  await visit(71);
+  assert.match(await area.innerText(), /9:00 → 8:50/);
+  assert.match(await art.textContent(), /8:50/);
+  await pair(1); await say(0); await wrong(0, /发车时刻/); await say(1); await saved(/五分钟/);
+  await visit(72);
+  await say(0); await pair(0); await say(1); await saved(/食堂/);
+  await visit(73);
+  assert.equal(new Set(drawings.values()).size, 11);
+  await pair(1); await say(1); await say(0); await say(1); await say(0); await saved(/东口送行/);
+  await area.getByText("再练一次").click();
+  await pair(0); await say(1); await say(0); await say(0); await say(1); await saved(/北口送行/);
+  const data = await page.evaluate(async () => {
+    const backup = await import("/assets/storage/backup.js");
+    const raw = await backup.exportProgress();
+    await backup.clearProgress();
+    await backup.importProgress(raw);
+    return JSON.parse(await backup.exportProgress());
+  });
+  assert.deepEqual(data.cards, []);
+  assert.equal(data.units.length, 1);
+  assert.deepEqual(data.units[0].visits, { u063: "garden", u064: "lake", u065: "salad", u066: "port",
+    u067: "pain", u068: "nine", u069: "doctor", u070: "first", u071: "five", u072: "food", u073: "north" });
+  await area.locator(".north-return").click();
+  await page.locator(".aoba-hub .detour-book").waitFor();
+  assert.equal(await page.locator(".detour-row a.visited").count(), 11);
+  await width();
+  await page.locator('.aoba-banner a[href="#/challenge/c06"]').click();
+  await page.getByText("北海道的临时改道", { exact: true }).waitFor();
+});
+
+for (const branch of [0, 1]) {
+  scenario("摄影展 17 幅独立插画，听辨、应答、重练和公寓收藏 · 路线 " + (branch + 1), async page => {
+    await page.route("https://**/*", r => r.abort());
+    await page.emulateMedia({ colorScheme: branch ? "dark" : "light", reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 320, height: 760 });
+    page.setDefaultTimeout(4000);
+    const width = async () => assert.equal(await page.evaluate(() => document.body.scrollWidth), 320);
+    await page.goto("/#/units/c07", { waitUntil: "domcontentloaded" });
+    await page.locator('.chapter a[href="#/aoba/exhibit"]').click();
+    const cards = page.locator(".exhibit-grid a");
+    await cards.first().waitFor();
+    assert.equal(await cards.count(), 17);
+    const drawings = await cards.locator("svg").evaluateAll(nodes => nodes.map(el => el.innerHTML));
+    assert.equal(new Set(drawings).size, 17);
+    await width();
+    const stops = await page.evaluate(async () => (await import("/assets/domain/exhibit.js")).exhibit);
+    const scene = page.locator(".exhibit-scene");
+    const area = scene.locator(".rail-area");
+    const press = (selector, n) => area.locator(selector).nth(n).evaluate(btn => btn.click());
+    const pair = n => press(".rail-pair button", n);
+    const say = n => press(".shop-answer", n);
+    await cards.first().click();
+    for (const [i, [id, stop]] of Object.entries(stops).entries()) {
+      await scene.filter({ hasText: stop.place }).waitFor();
+      assert.ok(await scene.locator(".exhibit-art").getAttribute("aria-label"));
+      assert.equal(await scene.locator("svg").first().getAttribute("viewBox"), "0 0 480 180");
+      if (id === "u084") {
+        assert.match(await area.innerText(), branch ? /河岸的树/ : /桥的倒影/);
+        if (branch) assert.notEqual(await scene.locator(".exhibit-art svg").innerHTML(), drawings[i]);
+      }
+      await width();
+      await pair(1 - stop.correct);
+      assert.equal(await scene.locator(".shop-status").innerText(), stop.hint);
+      await pair(stop.correct);
+      await pair(branch);
+      await say(1 - (i + branch) % 2);
+      assert.equal(await scene.locator(".shop-status").innerText(), stop.why);
+      await width();
+      await say((i + branch) % 2);
+      await area.locator(".rail-record").waitFor();
+      assert.ok((await area.innerText()).includes(Object.values(stop.choices)[branch][0]));
+      if (i < 16) await area.locator("a.btn").evaluate(a => a.click());
+    }
+    assert.equal(await area.locator("a.btn").getAttribute("href"), "#/challenge/c07");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await area.getByText("再练一次").click();
+    await pair(stops.u090.correct);
+    await pair(1 - branch);
+    await say(1 - branch);
+    await area.locator(".rail-record").waitFor();
+    await scene.locator('a[href="#/aoba/home"]').click();
+    await page.locator(".summer-print .exhibit-art").waitFor();
+    assert.equal(await page.locator(".aoba-collection details").count(), 17);
+    await width();
+    await page.locator('.aoba-nav a[href="#/aoba/exhibit"]').click();
+    await cards.first().waitFor();
+    assert.equal(await cards.locator(".visited").count(), 17);
+    await page.locator('.aoba-banner a[href="#/challenge/c07"]').click();
+    await page.getByText("把北海道带回青叶町", { exact: true }).waitFor();
+    assert.equal(await page.evaluate(async () => (await (await import("/assets/domain/checkin.js")).checkinState()).total), 0);
+  });
+}
 
 scenario("夏日远足沿河到湖，拍照换景、寄信翻面与「縁」挑战分开保存", async page => {
   await page.route("https://**/*", r => r.abort());

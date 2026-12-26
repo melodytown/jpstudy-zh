@@ -18,6 +18,8 @@ import { shops } from "./domain/market.js";
 import { marketScene } from "./components/market.js";
 import { stops as railStops } from "./domain/rail.js";
 import { town } from "./domain/aoba.js";
+import { exhibit } from "./domain/exhibit.js";
+import { detour } from "./domain/detour.js";
 import { north } from "./domain/north.js";
 import { coastStops } from "./domain/coast.js";
 import { coastScene } from "./components/coast.js";
@@ -435,7 +437,8 @@ export async function render(view, { id = "u001", signal, updateDue, summary } =
     Object.hasOwn(shops, id) ? marketScene(id, signal)
       : Object.hasOwn(railStops, id) ? railScene(id, signal)
       : Object.hasOwn(coastStops, id) ? coastScene(id, signal)
-      : Object.hasOwn(north, id) ? import("./components/north-lesson.js").then(m => m.northScene(id, signal))
+      : Object.hasOwn(exhibit, id) ? import("./components/exhibit-lesson.js").then(m => m.exhibitScene(id, signal))
+      : (Object.hasOwn(north, id) || Object.hasOwn(detour, id)) ? import("./components/north-lesson.js").then(m => m.northScene(id, signal))
       : Object.hasOwn(town, id) ? import("./components/aoba-lesson.js").then(m => m.aobaScene(id, signal))
       : mioScene(id, signal),
   ]);

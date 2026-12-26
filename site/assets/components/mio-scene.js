@@ -1,12 +1,11 @@
 // 澪的头像和六处沿途风景。只包含本地绘图常量，不拼接学习记录。
-export function portrait(mood = "hello") {
+export function mioDrawing(mood = "hello") {
   const eyes = mood === "smile"
     ? '<path d="M32 51q5-8 11 0m14 0q5-8 11 0" fill="none" stroke="#382730" stroke-width="2.8" stroke-linecap="round"/>'
     : [37, 63].map(x => `<g transform="translate(${x} 49)">
         <ellipse rx="4" ry="6.5" fill="#4b3031"/><path d="M-5-4Q0-9 5-4" fill="none" stroke="#382730" stroke-width="2" stroke-linecap="round"/>
         <ellipse cy="3" rx="2.7" ry="2" fill="#aa6840"/><circle cx="-1" cy="-3" r="1.6" fill="white"/></g>`).join("");
-  return `<svg viewBox="0 0 100 100" aria-hidden="true">
-    <circle cx="50" cy="50" r="50" fill="#ffdda2"/>
+  return `
     <path fill="#352936" d="M10 76Q15 66 14 43C10-7 88-11 86 42Q85 65 93 75Q63 89 46 82Q26 85 10 76"/>
     <path d="M7 104Q12 81 35 77H65Q88 79 94 104" fill="#2b5858"/>
     <path d="M30 77L12 98H32L43 85M68 77L87 99H68L56 85" fill="#55817a"/>
@@ -22,7 +21,12 @@ export function portrait(mood = "hello") {
     <path d="M28 69Q47 80 73 68Q82 74 76 82L60 88L69 102H51L44 91Q18 86 28 69" fill="#b3332a"/>
     <path d="M27 70Q46 81 76 69L76 77Q54 90 24 78M55 88L62 100H54L46 90" fill="#ed5740"/>
     <path d="M35 74L31 81M42 76L39 83M66 73L70 80" stroke="#ffb27a" stroke-width="2"/>
-  </svg>`;
+  `;
+}
+
+export function portrait(mood = "hello") {
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">
+    <circle cx="50" cy="50" r="50" fill="#ffdda2"/>${mioDrawing(mood)}</svg>`;
 }
 
 const row = (n, dx, body) => Array.from({ length: n }, (_, i) =>

@@ -7,7 +7,7 @@ const at = (x, y, scale, svg) => `<g transform="translate(${x} ${y}) scale(${sca
 const tree = `<path d="M0 0v-47" stroke="#624536" stroke-width="7"/>
   <path d="M-29-16L-15-37H-23L-10-55H-16L0-84L19-55H11L25-37H16L30-16Z" fill="#277460"/>
   <path d="M0-84L19-55H11L25-37H16L30-16H0Z" fill="#195656"/>`;
-const bridge = `<path d="M-94 11Q0-45 94 11" fill="none" stroke="#853b31" stroke-width="13"/>
+export const bridge = `<path d="M-94 11Q0-45 94 11" fill="none" stroke="#853b31" stroke-width="13"/>
   <path d="M-94 7Q0-49 94 7M-94-9Q0-65 94-9" fill="none" stroke="#dc5740" stroke-width="6"/>
   ${repeat(9,i=>`<path d="M${(i-4)*23} ${-41+(i-4)**2*1.75}v25" stroke="#c84233" stroke-width="4"/>`)}`;
 const gate = `<path d="M-63 0V-55H-47V0M47 0V-55H63V0" fill="#884932"/>

@@ -189,8 +189,23 @@ test("第一幕 21 站的日语回信、七处跨课选择和两条路线各自�
 test("青叶町的六个地点与两条步行路线相符，跳课、换家具与重练互不覆盖", async () => {
   const { blocks, town, walks, validTown, changeTown, summerIds, outingIds } = await import("../site/assets/domain/aoba.js");
   const { northIds } = await import("../site/assets/domain/north.js");
+  const { detourIds } = await import("../site/assets/domain/detour.js");
+  const { exhibitIds, exhibit } = await import("../site/assets/domain/exhibit.js");
+  assert.deepEqual(exhibitIds, Array.from({ length: 17 }, (_, i) => "u0" + (74 + i)));
+  assert.equal(new Set(Object.values(exhibit).map(s => s.place)).size, 17);
+  for (const s of Object.values(exhibit)) {
+    assert.ok(s.intro && s.prompt && s.answers[s.correct] && s.hint && s.task && s.why);
+    assert.equal(new Set(s.answers).size, 2);
+    assert.equal(Object.keys(s.choices).length, 2);
+    for (const [label, line, translation, other] of Object.values(s.choices)) {
+      assert.ok(label && line && translation && other && line !== other && s.audio[1]);
+      for (const text of [s.audio[0], line, other])
+        assert.doesNotMatch(text.replace(/\{[^|]+\|[ぁ-ゖ]+\}/g, ""), /[{}|一-龥]/, s.place);
+    }
+  }
+  assert.deepEqual(detourIds, Array.from({ length: 11 }, (_, i) => "u0" + (63 + i)));
   const ids = Object.keys(town);
-  assert.deepEqual([...blocks.flat().sort(), ...summerIds, ...outingIds, ...northIds], ids);
+  assert.deepEqual([...blocks.flat().sort(), ...summerIds, ...outingIds, ...northIds, ...detourIds, ...exhibitIds], ids);
   assert.deepEqual(northIds, ["u058", "u059", "u060", "u061", "u062"]);
   assert.deepEqual(outingIds, ["u054", "u055", "u056", "u057"]);
   assert.deepEqual(summerIds, ["u048","u049","u050","u051","u052","u053"]);
