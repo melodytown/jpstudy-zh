@@ -60,7 +60,8 @@ export async function exhibitScene(id, signal) {
       el("details", { class: "small" }, el("summary", {}, "看译文"), zh)),
       note(next ? "继续下方的对话和练习，完成本课后再前往下一站。" : "合影已放进公寓的相册。完成下方练习后，可以挑战第三幕最后一枚「礼」印。"),
       pair(button("再练一次", open), el("a", { class: "btn", href: next ? "#/unit/" + next : "#/challenge/c07" },
-        next ? "下一站 · " + exhibit[next].place + " →" : "挑战「礼」印 →")));
+        next ? "下一站 · " + exhibit[next].place + " →" : "挑战「礼」印 →")),
+      !next ? el("a", { class: "small", href: "#/aoba/radio" }, "下一幕 · 去青叶町电台翻合影 →") : null);
   }
   if (visits[id]) receipt();
   else open();

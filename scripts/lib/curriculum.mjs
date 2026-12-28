@@ -81,7 +81,12 @@ export function buildCurriculum(words, grammar, extra = [], chapters = null, sta
   if (tu.size !== words.length || (chapters && chapters.size !== units.length + 1)) throw Error("词表或篇章覆盖不完整");
   const { accepted, dropped } = collectSentences(words, extra, units, tu);
   dropped.beyondCurriculum += assignSentences(units, tu, accepted);
-  if (scenarioLessons) applyScenarioLessons(units, words, scenarioLessons, dialogueReader(words, ["N5", "N4"]), tu);
+  if (scenarioLessons) {
+    for (const level of ["N4", "N3"]) {
+      const read = dialogueReader(words, CONFIG.levels.slice(0, LEVELS[level]));
+      applyScenarioLessons(units.filter(u => u.level === level), words, scenarioLessons, read, tu);
+    }
+  }
   const byId = new Map(words.map(w => [w.id, w]));
   return { units, report: summarize(units, tu, dropped, byId) };
 }

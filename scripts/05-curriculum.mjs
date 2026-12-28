@@ -10,9 +10,8 @@ const grammar = read("grammar.json");
 const { stages } = read("../content/curriculum-stages.json");
 const chapters = chapterMap(stages, grammar, read("../content/phrases.json"));
 const starter = read("../content/starter-lessons.json");
-const n4LessonsPath = path.join(DATA, "../content/n4-lessons.json");
-const n4Lessons = fs.existsSync(n4LessonsPath) ? JSON.parse(fs.readFileSync(n4LessonsPath, "utf8")) : null;
-const { units, report } = buildCurriculum(read("words.json"), grammar, extra, chapters, starter, n4Lessons);
+const scenarios = { ...read("../content/n4-lessons.json"), ...read("../content/n3-lessons.json") };
+const { units, report } = buildCurriculum(read("words.json"), grammar, extra, chapters, starter, scenarios);
 
 // N4 的任务按核心语法关联，调换课序时整组移动。已升级为完整情境对话课的单元自带任务。
 const tasks = read("../content/n4-tasks.json");

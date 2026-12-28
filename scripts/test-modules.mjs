@@ -191,6 +191,7 @@ test("青叶町的六个地点与两条步行路线相符，跳课、换家具�
   const { northIds } = await import("../site/assets/domain/north.js");
   const { detourIds } = await import("../site/assets/domain/detour.js");
   const { exhibitIds, exhibit } = await import("../site/assets/domain/exhibit.js");
+  const { radioIds } = await import("../site/assets/domain/radio.js");
   assert.deepEqual(exhibitIds, Array.from({ length: 17 }, (_, i) => "u0" + (74 + i)));
   assert.equal(new Set(Object.values(exhibit).map(s => s.place)).size, 17);
   for (const s of Object.values(exhibit)) {
@@ -205,7 +206,7 @@ test("青叶町的六个地点与两条步行路线相符，跳课、换家具�
   }
   assert.deepEqual(detourIds, Array.from({ length: 11 }, (_, i) => "u0" + (63 + i)));
   const ids = Object.keys(town);
-  assert.deepEqual([...blocks.flat().sort(), ...summerIds, ...outingIds, ...northIds, ...detourIds, ...exhibitIds], ids);
+  assert.deepEqual([...blocks.flat().sort(), ...summerIds, ...outingIds, ...northIds, ...detourIds, ...exhibitIds, ...radioIds], ids);
   assert.deepEqual(northIds, ["u058", "u059", "u060", "u061", "u062"]);
   assert.deepEqual(outingIds, ["u054", "u055", "u056", "u057"]);
   assert.deepEqual(summerIds, ["u048","u049","u050","u051","u052","u053"]);
@@ -233,6 +234,32 @@ test("青叶町的六个地点与两条步行路线相符，跳课、换家具�
     { ...home, visits: { u060: "east" } }, { ...home, visits: { u063: "tea" } }]) {
     assert.ok(!validTown(bad));
   }
+});
+
+test("青叶町电台的两种拍法和十条回话都能独立读写", async () => {
+  const { photos, radio, radioIds } = await import("../site/assets/domain/radio.js");
+  const { changeTown, validTown } = await import("../site/assets/domain/aoba.js");
+  const { exhibit } = await import("../site/assets/domain/exhibit.js");
+  assert.deepEqual(radioIds, ["u091", "u092", "u093", "u094", "u095", "u096"]);
+  assert.deepEqual(Object.keys(photos), Object.keys(exhibit.u090.choices));
+  const initial = { room: { rug: "clay" }, visits: { u090: "smile" } };
+  for (const [id, stop] of Object.entries(radio)) {
+    assert.equal(Object.keys(stop.choices).length, 2);
+    for (const [choice, [name, line, zh, other, reply, translation]] of Object.entries(stop.choices)) {
+      const question = id === "u091" ? photos[choice] : stop;
+      const saved = changeTown(initial, { id, choice }, {});
+      assert.deepEqual(saved.visits, { u090: "smile", [id]: choice });
+      assert.ok(name && line && zh && reply && translation && question.audio[1]);
+      assert.equal(new Set(question.answers).size, 2);
+      assert.ok(question.answers[question.correct] && question.hint);
+      if (id === "u091") assert.equal(question.chunks.join(""), line);
+      else assert.ok(other && other !== line);
+      for (const text of [question.audio[0], line, other, reply].filter(Boolean)) {
+        assert.doesNotMatch(text.replace(/\{[^|]+\|[ぁ-ゖ]+\}/g, ""), /[{}|一-龥]/, id);
+      }
+    }
+  }
+  assert.ok(!validTown({ room: {}, visits: { u096: "window" } }));
 });
 
 test("海岸行程允许跳课，不允许把上一站的选择或非法金额混入旅记", async () => {

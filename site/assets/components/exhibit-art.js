@@ -18,7 +18,7 @@ const clock = `${disk(0,0,34,ink)}${disk(0,0,29,cream)}
 const envelope = color => `${rect(-43,-24,86,51,color,4)}
   <path d="M-42 23L-2-4l44 27" fill="#853b392b"/>
   <path d="M-43-22 0 8l43-30" fill="${cream}"/>${disk(0,6,7,tomato)}${disk(0,6,3,gold)}`;
-const teacher = `<path d="M-56 65Q-54 22 0 25Q53 22 56 65" fill="#436481"/>
+export const teacher = `<path d="M-56 65Q-54 22 0 25Q53 22 56 65" fill="#436481"/>
   <path d="M-17 26L0 58 17 26" fill="${cream}"/>${disk(0,-5,38,ink)}
   ${disk(-31,6,8,"#eda077")}${disk(31,6,8,"#eda077")}${disk(0,0,32,"#ffd0a1")}
   <path d="M-33 1Q-41-44 3-44Q42-43 33-2L14-23Q5-10-33-11Z" fill="#494049"/>
@@ -35,7 +35,7 @@ const print = (motif, sky = "#90d7dc") => `${rect(-61,-43,122,94,"#703d3b44",2)}
   <path d="M-58 6l32-30L1 1 18-10 34 1l18-7v31H-58Z" fill="#587b86"/>
   ${rect(-58,6,110,23,blue)}${at(-57,10,.85,waves(11,97,18))}${motif}
   ${path("M-43 38h35m9 0h18","#cea66a",3)}`;
-const riverPrint = print(at(-3,15,.51,bridge));
+export const riverPrint = print(at(-3,15,.51,bridge));
 const treePrint = print(at(-17,24,.77,pine)+at(8,20,.55,pine),"#f9aa74");
 const bench = `${rect(-39,-31,78,20,wood,4)}${rect(-42,-9,84,9,"#c07141",3)}
   ${path("M-31 0v14M31 0v14",ink,6)}`;
@@ -252,7 +252,7 @@ function consoleDesk() {
     ${repeat(4,i=>disk(375+i*22,162,6,i===3?tomato:gold))}`;
 }
 
-function finale(visits) {
+export function finale(visits) {
   const backdrop = visits.u089 === "light" ? "#ffcf81" : "#efac73";
   return `${wall(backdrop)}${rect(0,0,480,105,"#77c2c5")}${peaks}
     ${rect(0,100,480,80,backdrop)}${path("M66 0v110M409 0v110M0 99h480",wood,9)}

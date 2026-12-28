@@ -5,8 +5,11 @@ const KANJI = /[一-鿿々〆]/;
 
 export function evaluateCurriculum(words, grammar, units) {
   const segment = buildSegmenter(words);
-  const dialogueN5 = dialogueReader(words, ["N5"]);
-  const dialogueN4 = dialogueReader(words, ["N5", "N4"]);
+  const dialogue = {
+    N5: dialogueReader(words, ["N5"]),
+    N4: dialogueReader(words, ["N5", "N4"]),
+    N3: dialogueReader(words, ["N5", "N4", "N3"]),
+  };
   const byId = new Map(words.map((w) => [w.id, w]));
 
   // 重建 tu（词 → 首次教学单元序号）
@@ -24,7 +27,7 @@ export function evaluateCurriculum(words, grammar, units) {
     for (const u of units) {
       for (const s of u.sentences) {
         sentences++;
-        const reader = s.src !== "dialogue" ? segment : u.level === "N5" ? dialogueN5 : dialogueN4;
+        const reader = s.src === "dialogue" ? dialogue[u.level] : segment;
         const toks = reader(s.ja).filter((t) => t.kind === "word");
         for (const token of toks) lastSeen.set(token.id, u.index);
         const unknown = [...new Set(toks.filter((t) => (tu.get(t.id) ?? Infinity) > u.index).map((t) => `${t.w}@u${tu.get(t.id) ?? "?"}`))];

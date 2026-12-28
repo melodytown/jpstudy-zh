@@ -171,7 +171,7 @@ test("V2 发行数据覆盖九幕、26 篇与全词表，语法按配额匀散�
     assert.equal(u.chapterId, chapter.id);
     const unit = read("units/" + u.id);
     if (!n) assert.equal(u.scene, chapter.scene);
-    else if (u.level === "N5" || unit.lesson) {
+    else if (n <= 96 || unit.lesson) {
       const { lesson, words, sentences, drills } = unit;
       assert.equal(u.scene, lesson.title);
       if (lesson.signs) assert.ok(lesson.caption && lesson.signs.every(row => row.length === 4 && row.every(Boolean)));
@@ -181,7 +181,7 @@ test("V2 发行数据覆盖九幕、26 篇与全词表，语法按配额匀散�
       const dialogue = sentences.slice(0, lesson.turns);
       assert.ok(dialogue.every(s => s.src === "dialogue" && s.zh && s.ruby.map(r => r[0]).join("") === s.ja));
       if (n <= 10) assert.equal(sentences.length, lesson.turns);
-      if (n <= 90) {
+      if (n <= 96) {
         assert.equal(new Set(lesson.roles).size, 2, u.id);
         assert.ok(lesson.roles.includes("你") && lesson.turns % 2 === 0, u.id);
         assert.ok(lesson.signs.length >= 2 && (lesson.model || lesson.swap?.answers.length), u.id);
@@ -190,7 +190,7 @@ test("V2 发行数据覆盖九幕、26 篇与全词表，语法按配额匀散�
         assert.ok(drills.some(d => d.type === "order" && d.answer === target), u.id);
       }
       const core = words.filter(w => w.inDialogue);
-      if (n >= 74 && n <= 90) {
+      if (n >= 74 && n <= 96) {
         assert.equal(lesson.turns, 6);
         assert.ok(core.length && lesson.checks.length >= 2, u.id);
       }
