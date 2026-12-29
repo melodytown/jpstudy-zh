@@ -1,4 +1,5 @@
 import { exhibit } from "./exhibit.js";
+import { tea } from "./tea.js";
 import { radio } from "./radio.js";
 import { detour } from "./detour.js";
 import { north } from "./north.js";
@@ -81,7 +82,7 @@ const street = {
 };
 
 export const streetIds = Object.keys(street);
-export const town = { ...street, ...summer, ...outing, ...north, ...detour, ...exhibit, ...radio };
+export const town = { ...street, ...summer, ...outing, ...north, ...detour, ...exhibit, ...radio, ...tea };
 
 export const blocks = [["u042", "u043", "u046"], ["u045", "u044", "u047"]];
 export const walks = { bakery: ["u047", "u044", "u043"], school: ["u047", "u046", "u043"] };

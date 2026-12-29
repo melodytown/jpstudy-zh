@@ -206,7 +206,8 @@ test("青叶町的六个地点与两条步行路线相符，跳课、换家具�
   }
   assert.deepEqual(detourIds, Array.from({ length: 11 }, (_, i) => "u0" + (63 + i)));
   const ids = Object.keys(town);
-  assert.deepEqual([...blocks.flat().sort(), ...summerIds, ...outingIds, ...northIds, ...detourIds, ...exhibitIds, ...radioIds], ids);
+  const { teaIds } = await import("../site/assets/domain/tea.js");
+  assert.deepEqual([...blocks.flat().sort(), ...summerIds, ...outingIds, ...northIds, ...detourIds, ...exhibitIds, ...radioIds, ...teaIds], ids);
   assert.deepEqual(northIds, ["u058", "u059", "u060", "u061", "u062"]);
   assert.deepEqual(outingIds, ["u054", "u055", "u056", "u057"]);
   assert.deepEqual(summerIds, ["u048","u049","u050","u051","u052","u053"]);
@@ -241,9 +242,13 @@ test("青叶町电台的两种拍法和各站回话都能独立读写", async ()
   const { changeTown, validTown } = await import("../site/assets/domain/aoba.js");
   const { exhibit } = await import("../site/assets/domain/exhibit.js");
   assert.deepEqual(radioIds, Array.from({ length: 22 }, (_, i) => "u" + String(i + 91).padStart(3, "0")));
+  const { tea, teaIds, letters } = await import("../site/assets/domain/tea.js");
+  assert.deepEqual(teaIds, Array.from({ length: 12 }, (_, i) => "u" + (i + 113)));
+  assert.deepEqual(Object.keys(letters), Object.keys(tea.u117.choices));
+  assert.notEqual(letters.warm.audio[0], letters.loud.audio[0]);
   assert.deepEqual(Object.keys(photos), Object.keys(exhibit.u090.choices));
   const initial = { room: { rug: "clay" }, visits: { u090: "smile" } };
-  for (const [id, stop] of Object.entries(radio)) {
+  for (const [id, stop] of Object.entries({ ...radio, ...tea })) {
     assert.equal(Object.keys(stop.choices).length, id === "u108" ? 3 : 2);
     for (const [choice, [name, line, zh, other, reply, translation]] of Object.entries(stop.choices)) {
       const question = id === "u091" ? photos[choice] : stop;

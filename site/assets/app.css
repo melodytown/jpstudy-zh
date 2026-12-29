@@ -1811,6 +1811,11 @@ label.inline select { flex: 1 1 200px; min-width: 0; max-width: 100%; }
 .aoba-directory small { margin-left: auto; color: var(--ink2); }
 .rail.aoba-scene.exhibit-scene { --rail-blue: #28545a; }
 .rail.aoba-scene.radio-scene { --rail-blue: #334c68; }
+.tea-sounds, .tea-memo { display: grid; gap: 8px; padding: 12px; border-radius: 10px; background: var(--panel2); }
+.tea-sounds [role="status"]:empty { display: none; }
+.tea-sounds summary, .tea-memo a { color: var(--accent); cursor: pointer; }
+.tea-question .shop-voice { display: block; margin: 10px auto; }
+.tea-question details { margin-bottom: 8px; }
 .radio-picture { width: min(100%, 570px); justify-self: center; }
 .radio-line { min-height: 3.5em; padding: 12px; border-bottom: 2px dashed var(--line2); text-align: center; }
 .radio-chips button:disabled { opacity: .4; }

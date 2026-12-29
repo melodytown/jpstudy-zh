@@ -80,6 +80,9 @@ export function dialogueReader(words, levels = ["N5"]) {
     for (const form of ["わけ", "わけじゃない", "ものだ", "ものです", "くせに", "わりに",
       "んだ", "だった", "うん", "ああ", "みない", "みたら", "たい", "たくて"]) add(form, null);
     for (const form of ["たまらない", "たまらなかった", "みよう", "もん", "って", "について", "によって", "によると"]) add(form, null);
+    // 第九篇的接续成分按完整句型识别，保留单独出现的「おかげ」等词的首教限制。
+    for (const form of ["おかげで", "につれて", "とともに", "っぽい", "ような"]) add(form, null);
+    if (dict.get("感動")) add("感動的", dict.get("感動"));
     // 「来そうにない」里的「来そう」读作きそう，按「来る」处理。
     for (const [base, variants] of Object.entries({
       来る: ["来た", "来ない", "来そう", "来たら", "来て"], 見る: ["見たい"], 待つ: ["待たせて"],

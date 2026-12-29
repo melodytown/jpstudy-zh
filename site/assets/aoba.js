@@ -1,4 +1,6 @@
 import { exhibitIds } from "./domain/exhibit.js";
+import { tea, teaIds } from "./domain/tea.js";
+import { teaArt } from "./components/tea-art.js";
 import { radio, radioIds } from "./domain/radio.js";
 import { radioArt } from "./components/radio-art.js";
 import { exhibitArt } from "./components/exhibit-art.js";
@@ -20,13 +22,16 @@ export function townNav(current = "") {
   return el("nav", { class: "aoba-nav", "aria-label": "青叶町" },
     [["map", "#/aoba", "街区地图"], ["summer", "#/aoba/summer", "夏夜茶会"], ["outing", "#/aoba/outing", "夏日远足"], ["north", "#/aoba/north", "北海道之约"],
       ["detour", "#/aoba/detour", "临时改道"], ["exhibit", "#/aoba/exhibit", "摄影展"], ["radio", "#/aoba/radio", "青叶町电台"],
-      ["home", "#/aoba/home", "我的公寓"], current === "radio" ? ["units", "#/units/c08", "第四幕课程"]
+      ["tea", "#/aoba/tea", "木之叶茶屋"], ["home", "#/aoba/home", "我的公寓"],
+      current === "tea" ? ["units", "#/units/c09", "第九篇课程"] : current === "radio" ? ["units", "#/units/c08", "第四幕课程"]
         : ["units", current === "exhibit" ? "#/units/c07" : current === "north" || current === "detour" ? "#/units/c06" : "#/units/c05", "第三幕课程"]]
       .map(([key, href, name]) => el("a", { href, "aria-current": current === key ? "page" : null }, name)));
 }
 
 const townIds = Object.keys(town);
 const districts = {
+  tea: { title: "青叶町电台 · 最后一声门响", ids: teaIds, draw: () => null, href: "#/aoba/home", link: "回公寓看采访便签",
+    intro: "一封只说了半句的来信，把你们带回木之叶茶屋。听雨声、读两位常客的信，再决定该问谁、问什么。" },
   radio: { title: "青叶町电台 · 照片里听不见的声音", ids: radioIds, draw: () => null, href: "#/challenge/c08", link: "挑战「心」印",
     intro: "摄影展结束了，澪却不想马上分享合影。和咲一起听留言、排短剧，为第一期节目选一段开场白。每一站都可以单独开始。" },
   exhibit: { title: "青叶町摄影展", ids: exhibitIds, draw: () => null, href: "#/challenge/c07", link: "挑战「礼」印",
@@ -45,6 +50,9 @@ const districts = {
 const lessonLink = (id, text) => el("a", { href: "#/unit/" + id }, text + " →");
 
 const segments = {
+  u113: "01　茶屋收音 · 雨声里的三秒钟",
+  u118: "02　剪辑室 · 一句话有几种听法",
+  u122: "03　告别传言 · 还有什么没听到",
   u091: "01　散场之后 · 给澪的私信",
   u097: "02　第二天 · 换个对象怎么说",
   u103: "03　电台试录 · 能播出哪些声音",
@@ -54,6 +62,7 @@ const segments = {
 function district(state, route) {
   const { ids, draw, href, link, intro } = districts[route];
   const { visits } = state;
+  const illustrated = ["tea", "radio", "exhibit"].includes(route);
   const next = ids.find(id => !visits[id]);
   return el("section", { class: "aoba-hub" },
     draw(visits),
@@ -62,10 +71,10 @@ function district(state, route) {
       next ? lessonLink(next, "去" + town[next].place)
         : el("a", { href }, link + " →")),
     el("p", { class: "small dim" }, intro),
-    el("div", { class: route === "exhibit" || route === "radio" ? "aoba-directory exhibit-grid" : "aoba-directory" }, ids.flatMap(id => [
-      route === "radio" && segments[id] ? el("h3", {}, segments[id]) : null,
+    el("div", { class: illustrated ? "aoba-directory exhibit-grid" : "aoba-directory" }, ids.flatMap(id => [
+      segments[id] ? el("h3", {}, segments[id]) : null,
       el("a", { href: "#/unit/" + id },
-        route === "exhibit" ? exhibitArt(id, visits) : route === "radio" ? radioArt(id, { ...visits, u091: visits.u091 || visits.u090 }) : null,
+        route === "tea" ? teaArt(id, visits) : route === "exhibit" ? exhibitArt(id, visits) : route === "radio" ? radioArt(id, { ...visits, u091: visits.u091 || visits.u090 }) : null,
         el("span", { class: "aoba-num" }, id.slice(1)),
         el("b", {}, town[id].goal), el("small", { class: visits[id] ? "visited" : "" }, visits[id] ? "已到访" : town[id].place))])));
 }
@@ -137,6 +146,7 @@ async function home(state, signal) {
   const count = collection.childElementCount;
   if (!count) collection.append(el("p", { class: "small dim" },
     "带回来的物品和说过的日语会收在这里。", lessonLink("u042", "去挑第一件礼物")));
+  const question = tea.u124.choices[state.visits.u124];
   const letter = radio.u096.choices[state.visits.u096];
   const snack = state.visits.u044;
   const greeting = snack === "cake" ? ["ケーキ、おいしそうですね。", "蛋糕看起来真好吃。"]
@@ -145,6 +155,10 @@ async function home(state, signal) {
   return el("section", { class: "aoba-hub" }, room,
     state.visits.u047 && !state.visits.u053 ? cue("おじゃまします！　" + greeting[0], "打扰啦！" + greeting[1]) : null,
     controls, message,
+    question ? el("section", { class: "summer-print tea-question" }, teaArt("u124", state.visits),
+      el("b", {}, "采访便签 · " + question[0]), voice(question[1]),
+      el("details", { class: "small" }, el("summary", {}, "看译文"), question[2]),
+      lessonLink("u124", "改写问题")) : null,
     state.visits.u112 ? el("section", { class: "summer-print" }, radioArt("u112", state.visits),
       episodePlayer(state.visits, state.episode), lessonLink("u112", "重录片头")) : null,
     letter ? el("section", { class: "summer-print radio-letter" }, radioArt("u096", state.visits),
@@ -170,7 +184,7 @@ export async function render(view, { id, signal }) {
   const route = id || "map";
   const body = inside ? await home(state, signal) : district(state, route);
   if (signal.aborted) return;
-  view.append(el("div", { class: "kicker" }, route === "radio" ? "第四幕　情绪捕手　／　青葉町" : route === "north" || route === "detour" ? "第三幕　街角住民　／　北海道" : "第三幕　街角住民　／　青葉町"),
+  view.append(el("div", { class: "kicker" }, route === "radio" || route === "tea" ? "第四幕　情绪捕手　／　青葉町" : route === "north" || route === "detour" ? "第三幕　街角住民　／　北海道" : "第三幕　街角住民　／　青葉町"),
     el("h1", { class: "page" }, inside ? "我的公寓" : districts[route].title),
     townNav(route), body);
 }

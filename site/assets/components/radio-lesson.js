@@ -4,6 +4,9 @@ import { radio, radioIds, photos } from "../domain/radio.js";
 import { episodePlan } from "../domain/aoba.js";
 import { readTown, saveTown } from "../storage/aoba.js";
 import { journeyControls, listening, note, pair, voice, ja, cue } from "./travel-ui.js";
+import { tea, teaIds, letters } from "../domain/tea.js";
+import { teaArt } from "./tea-art.js";
+import { teaSounds } from "./tea-sounds.js";
 import { radioArt } from "./radio-art.js";
 
 function memory(id, v) {
@@ -18,10 +21,24 @@ function memory(id, v) {
   if (id === "u108" && v.u096) return "私信里你最惦记的是「" + radio.u108.choices[v.u096][0] + "」。";
   if (id === "u112") return (v.u105 === "wait" ? "第二天，拍照的朋友回信了「僕の声、使ってもいいよ」。他同意播出自己喊大家看镜头的那一句。" : "今天只用你自己的旁白。")
     + "第一句从「" + radio.u108.choices[episodePlan(v).topic][0] + "」说起。";
+  if (id === "u114" && v.u113) return v.u113 === "meet" ? "刚遇见的常客请你坐到窗边。" : "等了十分钟，咲又打开了收音机。";
+  if (id === "u116" && v.u115) return v.u115 === "door" ? "先把注意力放在门响上。" : "这次先听店员说什么。";
+  if (id === "u119" && v.u118) return v.u118 === "rain" ? "你挑中了雨中的门响。" : "你挑中了那声「いらっしゃいませ」。";
+  if (id === "u123" && v.u122) return v.u122 === "check" ? "澪说回老家只是她的猜测。" : "告别是你的听感。";
+  if (id === "u124" && v.u123) return v.u123 === "source" ? "你还在找群里消息的出处。" : "发消息的人没到过店里。";
   return "";
 }
 
 function notebook(id, visits) {
+  if (id === "u113") {
+    const other = tea.u113.choices[visits.u113 === "meet" ? "loss" : "meet"];
+    return el("details", { class: "small" }, el("summary", {}, "日记的第二行 · 换种心情说同一天"),
+      voice(other[1]), note(other[2]));
+  }
+  if (id === "u124") return el("div", { class: "tea-memo" }, el("b", {}, "采访便签 · 待核实"),
+    voice("もう、あの{音|おと}は{聞|き}けないね。"),
+    note("常客只说以后听不到那个声音。群里有人说要关店，店主还没回答。"),
+    el("a", { href: "#/unit/u122" }, "回听那半句 →"));
   if (id === "u102") {
     const reply = (unit, sample, who) => {
       const [, line, zh] = radio[unit].choices[visits[unit] || sample];
@@ -41,6 +58,25 @@ function notebook(id, visits) {
   return null;
 }
 
+// 不保存练习中的临时判断。三张卡归对之后才进入回应选择。
+function sortQuotes({ show, retry, button }, done) {
+  const cards = [
+    ["{実家|じっか}に{帰|かえ}るに{違|ちが}いないよ。", 2, "「に違いない」语气很强，回老家却只出现在澪的推断里。"],
+    ["もう、あの{音|おと}は{聞|き}けないね。", 0, "这是常客留下的原话。能确认的是他说过这句话。"],
+    ["まるで{別|わか}れの{言葉|ことば}のようだね。", 1, "「まるで～ようだ」在形容听上去很像告别。"],
+  ];
+  const labels = ["常客原话", "澪的听感", "澪的推断"];
+  function turn(n) {
+    if (n === cards.length) return done();
+    const [line, category, hint] = cards[n];
+    show(el("b", { class: "summer-tag" }, "给录音贴标签 · " + (n + 1) + " / 3"),
+      voice(line), note("这句话属于哪一类？"),
+      el("div", { class: "rail-pair tea-labels" }, labels.map((label, i) =>
+        button(label, () => i === category ? turn(n + 1) : retry(hint)))));
+  }
+  turn(0);
+}
+
 export async function radioScene(id, signal) {
   let visits, episode;
   try {
@@ -49,21 +85,32 @@ export async function radioScene(id, signal) {
     episode = "episode" in state ? state.episode : undefined;
   } catch { return note("暂时读不到青叶町的手账，可以继续下方的情境对话。"); }
   if (signal.aborted) return null;
-  const stop = radio[id];
+  const atTea = Object.hasOwn(tea, id);
+  const stops = atTea ? tea : radio;
+  const ids = atTea ? teaIds : radioIds;
+  const art = atTea ? teaArt : radioArt;
+  const stop = stops[id];
+  const episodeEnd = id === "u112";
+  const sounds = id === "u114" ? teaSounds(signal) : null;
+  let letter = visits.u117 || "warm";
   const first = id === "u091";
   const area = el("div", { class: "rail-area" });
   const status = el("div", { class: "shop-status", role: "status" });
   const picture = el("div", { class: "radio-picture" });
+  if (sounds) area.addEventListener("click", event => {
+    if (!sounds.panel.contains(event.target)) sounds.stop();
+  }, true);
   const { button, retry, show, ask, confirm } = journeyControls(id, signal, area, status, saved => {
     visits = saved.visits;
     episode = saved.episode;
     receipt();
   }, (id, choice) => saveTown({ id, choice }));
   const keys = Object.keys(stop.choices);
-  const index = radioIds.indexOf(id);
+  const index = ids.indexOf(id);
   function open(photo = visits.u090 || "window") {
-    const question = first ? photos[photo] : stop;
-    picture.replaceChildren(radioArt(id, first ? { ...visits, u091: photo } : visits));
+    const reading = id === "u121";
+    const question = first ? photos[photo] : reading ? letters[letter] : stop;
+    picture.replaceChildren(art(id, first ? { ...visits, u091: photo } : reading ? { ...visits, u117: letter } : visits));
     const source = !visits.u090 ? "样例合影" : visits.u090 === photo ? "第 090 课的合影" : "另一种拍法";
     show(first ? pair(...keys.map(key => {
       const b = button(stop.choices[key][0], () => open(key));
@@ -71,10 +118,18 @@ export async function radioScene(id, signal) {
       return b;
     })) : null,
     note((first ? source + " · " : memory(id, visits)) + stop.intro),
+    sounds?.panel,
+    reading ? pair(...["warm", "loud"].map((key, i) => {
+      const b = button(i ? "门边的信" : "窗边的信", () => { letter = key; open(); });
+      b.setAttribute("aria-pressed", String(letter === key));
+      return b;
+    })) : null,
+    id === "u122" ? listening("もう、あの{音|おと}は{聞|き}けないね。", "以后听不到那个声音了呢。", "常客的原话") : null,
     listening(question.audio[0], question.audio[1], stop.speaker + "的语音"),
     note(question.prompt), pair(...question.answers.map((text, i) => button(text, () => {
       if (i !== question.correct) return retry(question.hint);
       if (first) arrange(photo);
+      else if (id === "u122") sortQuotes({ show, retry, button }, select);
       else select();
     }))));
   }
@@ -112,25 +167,27 @@ export async function radioScene(id, signal) {
   function receipt() {
     const key = visits[id];
     const [name, line, zh, , reply, translation] = stop.choices[key];
-    const next = radioIds[index + 1];
-    picture.replaceChildren(radioArt(id, visits));
+    const next = ids[index + 1];
+    picture.replaceChildren(art(id, id === "u121" ? { ...visits, u117: letter } : visits));
     show(el("div", { class: "rail-record" }, el("b", {}, "已收进手账 · " + name),
-      next ? voice(line) : episodePlayer(visits, episode),
-      next ? el("details", { class: "small" }, el("summary", {}, "看译文"), zh) : null),
+      episodeEnd ? episodePlayer(visits, episode) : voice(line),
+      episodeEnd ? null : el("details", { class: "small" }, el("summary", {}, "看译文"), zh)),
     cue(reply, translation, stop.respondent || stop.speaker),
     notebook(id, visits),
     id === "u096" ? el("a", { href: "#/aoba/home" }, "回公寓听这封私信 →") : null,
-    !next ? listening("もう、あの{音|おと}は{聞|き}けないね。", "以后听不到那个声音了呢。", "茶屋的来信") : null,
-    !next ? el("a", { href: "#/challenge/c08" }, "挑战「心」印 →") : null,
-    note(!next ? "那是什么声音呢？先把问题留给下一期。片头已保存在公寓的收音机里。"
+    episodeEnd ? listening("もう、あの{音|おと}は{聞|き}けないね。", "以后听不到那个声音了呢。", "茶屋的来信") : null,
+    episodeEnd ? el("a", { href: "#/challenge/c08" }, "挑战「心」印 →") : null,
+    episodeEnd ? el("a", { href: "#/unit/u113" }, "带着来信去木之叶茶屋 →") : null,
+    note(episodeEnd ? "片头已保存在公寓的收音机里。下一期，我们去茶屋听听。"
+      : !next ? "你的问题已收进公寓手账。下次从这条便签接着听。"
       : first && key === "smile" ? "也可以换张合影试试。下方课文示范窗边的拍法。" : "继续下方的情境对话，换个角色试着说一次。"),
     pair(button("再练一次", () => open()), el("a", { class: "btn", href: next ? "#/unit/" + next : "#/aoba/home" },
-      next ? "下一站 · " + radio[next].place + " →" : "回公寓听片头 →")));
+      next ? "下一站 · " + stops[next].place + " →" : atTea ? "回公寓看便签 →" : "回公寓听片头 →")));
   }
   if (visits[id]) receipt();
   else open();
   return el("section", { class: "rail aoba-scene radio-scene", "aria-label": "青叶町电台 · " + stop.place },
     el("div", { class: "rail-head" }, el("div", {}, el("small", {}, "青葉町ラジオ　／　" + stop.jp),
       el("h3", {}, stop.place)), el("b", { class: "aoba-num" }, id.slice(1))),
-    el("div", { class: "rail-body" }, picture, area, status), townNav("radio"));
+    el("div", { class: "rail-body" }, picture, area, status), townNav(atTea ? "tea" : "radio"));
 }
