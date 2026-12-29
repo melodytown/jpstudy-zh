@@ -721,7 +721,7 @@ scenario("接话时可以只看中文提示，逐句揭晓，换角色后重新�
   assert.equal(await page.evaluate(() => document.body.scrollWidth), 320);
 });
 
-for (const id of ["c01", "c02", "c03", "c04", "c05", "c06", "c07"]) {
+for (const id of ["c01", "c02", "c03", "c04", "c05", "c06", "c07", "c08"]) {
   scenario(id + " 通关后次日换故事，失利保留印章、回看错题且不打卡", async page => {
     await page.route("https://**/*", r => r.abort());
     await page.setViewportSize({ width: 360, height: 780 });
@@ -763,7 +763,8 @@ for (const id of ["c01", "c02", "c03", "c04", "c05", "c06", "c07"]) {
     }
     await page.getByText(/本次 25%.*保留/).first().waitFor({ timeout: 4000 });
     assert.equal(await page.locator(".goshuin-win").count(), 0);
-    const missed = c.alternate.drills.slice(id === "c07" ? 1 : 0, 6).map(d => "#/unit/" + d.unitId);
+    const missed = c.alternate.drills.slice(id === "c07" ? 1 : 0, 6)
+      .flatMap(d => d.related ? [d, d.related] : [d]).map(d => "#/unit/" + d.unitId);
     if (id === "c07") missed.push("#/unit/u090", "#/unit/u089");
     assert.deepEqual(await page.locator(".mission-review a").evaluateAll(links => links.map(a => a.hash)), missed);
     const state = await page.evaluate(async id => {
@@ -1072,8 +1073,46 @@ for (const branch of [0, 1]) {
   });
 }
 
+scenario("青叶町电台跳课只用旁白，第三张采访卡与授权回复在重录后生效", async page => {
+  await page.route("https://**/*", r => r.abort());
+  await page.setViewportSize({ width: 375, height: 780 });
+  page.setDefaultTimeout(5000);
+  const { radio } = await import("../site/assets/domain/radio.js");
+  const area = page.locator(".radio-scene .rail-area");
+  const player = page.locator(".radio-episode");
+  async function record(id, choice) {
+    await page.goto("/#/unit/" + id, { waitUntil: "domcontentloaded" });
+    const stop = radio[id];
+    await page.locator(".radio-scene h3").filter({ hasText: stop.place }).waitFor();
+    if (await area.locator(".rail-record").count()) await area.getByText("再练一次").click();
+    await area.locator(".rail-pair:last-child button").nth(stop.correct).click();
+    await area.getByText(stop.choices[choice][0], { exact: true }).click();
+    const correct = stop.choices[choice][1].replace(/\{([^|]+)\|[^}]+\}/g, "$1");
+    const buttons = area.locator(".shop-answer");
+    const labels = await buttons.evaluateAll(items => items.map(b => {
+      const copy = b.cloneNode(true);
+      copy.querySelectorAll("rt").forEach(rt => rt.remove());
+      return copy.textContent;
+    }));
+    assert.ok(labels.includes(correct), id);
+    await buttons.nth(labels.indexOf(correct)).click();
+    await area.locator(".rail-record").waitFor();
+  }
+  await record("u112", "story");
+  assert.equal(await player.getByText("我的旁白").count(), 3);
+  const original = await player.innerText();
+  await record("u108", "signal");
+  await record("u105", "wait");
+  await page.goto("/#/aoba/home");
+  assert.equal(await player.innerText(), original);
+  await record("u112", "dance");
+  assert.match(await player.innerText(), /已获同意/);
+  assert.match(await player.textContent(), /说好一举手/);
+  assert.equal(await area.locator('a[href="#/challenge/c08"]').count(), 1);
+});
+
 for (const branch of [0, 1]) {
-  scenario("青叶町电台从合影到私信，听辨、改选与手账恢复 · 路线 " + (branch + 1), async page => {
+  scenario("青叶町电台从合影到第一期开播，听辨、改选与手账恢复 · 路线 " + (branch + 1), async page => {
     await page.route("https://**/*", r => r.abort());
     await page.emulateMedia({ colorScheme: branch ? "dark" : "light", reducedMotion: "reduce" });
     await page.setViewportSize({ width: 320, height: 760 });
@@ -1086,8 +1125,8 @@ for (const branch of [0, 1]) {
     await page.locator('.chapter a[href="#/aoba/radio"]').click();
     const cards = page.locator(".exhibit-grid a");
     await cards.first().waitFor();
-    assert.equal(await cards.count(), 6);
-    assert.equal(new Set(await cards.locator("svg").evaluateAll(ns => ns.map(n => n.innerHTML))).size, 6);
+    assert.equal(await cards.count(), 22);
+    assert.equal(new Set(await cards.locator("svg").evaluateAll(ns => ns.map(n => n.innerHTML))).size, 22);
     const { radio, photos } = await import("../site/assets/domain/radio.js");
     const scene = page.locator(".radio-scene");
     const area = scene.locator(".rail-area");
@@ -1126,16 +1165,17 @@ for (const branch of [0, 1]) {
       assert.ok((await area.innerText()).includes(stop.choices[key][0]));
       assert.equal(await area.locator(".rail-cue .shop-voice").count(), 1);
       await width();
-      if (i < 5) await area.locator("a.btn").click();
+      if (i < 21) await area.locator("a.btn").click();
     }
     await area.getByText("再练一次").click();
-    await choose(radio.u096.correct);
+    await choose(radio.u112.correct);
     await press(".rail-pair button", 1 - branch);
     await page.reload({ waitUntil: "domcontentloaded" });
     await area.locator(".rail-record").waitFor();
-    assert.ok((await area.innerText()).includes(radio.u096.choices[expected.u096][0]));
+    assert.ok((await area.innerText()).includes(radio.u112.choices[expected.u112][0]));
     await area.locator("a.btn").click();
     await page.locator(".radio-letter").waitFor();
+    assert.equal(await page.locator(".radio-episode .shop-voice").count(), 3);
     assert.equal(await page.locator(".radio-letter .shop-voice").count(), 2);
     await width();
     const data = await page.evaluate(async () => {
@@ -1148,10 +1188,11 @@ for (const branch of [0, 1]) {
     assert.deepEqual(data.cards, []);
     assert.equal(data.units.length, 1);
     assert.deepEqual(data.units[0].visits, expected);
+    assert.deepEqual(data.units[0].episode, { source: expected.u105, topic: expected.u108 });
     assert.deepEqual(data.units[0].room, branch ? { rug: "clay" } : {});
     await page.locator('.aoba-nav a[href="#/aoba/radio"]').click();
     await cards.first().waitFor();
-    assert.equal(await cards.locator(".visited").count(), 6);
+    assert.equal(await cards.locator(".visited").count(), 22);
     await cards.first().click();
     await area.getByText("再练一次").click();
     await press(".rail-pair:first-child button", 1 - branch);

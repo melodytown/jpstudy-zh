@@ -6,14 +6,15 @@ import { northIds } from "./domain/north.js";
 import { detourIds } from "./domain/detour.js";
 import { ticket, itinerary } from "./components/north-art.js";
 import { el } from "./core/dom.js";
-import { town, defaults, furnishings, streetIds, summerIds, outingIds } from "./domain/aoba.js";
+import { episodePlan, town, defaults, furnishings, streetIds, summerIds, outingIds } from "./domain/aoba.js";
 import { readTown, saveTown } from "./storage/aoba.js";
 import { readJourney } from "./storage/rail.js";
 import { readTrip } from "./storage/market.js";
 import { apartment, townMap, fabrics } from "./components/aoba-art.js";
 import { summerArt, summerMap } from "./components/summer-art.js";
 import { outingMap, postcard } from "./components/outing-art.js";
-import { cue, voice } from "./components/travel-ui.js";
+import { playText } from "./services/audio.js";
+import { cue, plain, voice } from "./components/travel-ui.js";
 
 export function townNav(current = "") {
   return el("nav", { class: "aoba-nav", "aria-label": "青叶町" },
@@ -26,8 +27,8 @@ export function townNav(current = "") {
 
 const townIds = Object.keys(town);
 const districts = {
-  radio: { title: "青叶町电台 · 散场之后", ids: radioIds, draw: () => null, href: "#/aoba/home", link: "去公寓听私信",
-    intro: "摄影展结束了，澪却不想马上分享合影。翻开六张手账，听一听照片里没留下的声音。每一站都可以单独开始。" },
+  radio: { title: "青叶町电台 · 照片里听不见的声音", ids: radioIds, draw: () => null, href: "#/challenge/c08", link: "挑战「心」印",
+    intro: "摄影展结束了，澪却不想马上分享合影。和咲一起听留言、排短剧，为第一期节目选一段开场白。每一站都可以单独开始。" },
   exhibit: { title: "青叶町摄影展", ids: exhibitIds, draw: () => null, href: "#/challenge/c07", link: "挑战「礼」印",
     intro: "从北海道回来的路上，咲想把旅行照片办成展览。选一幅画进入场景，听懂一句话，再决定你想怎样回应。" },
   north: { title: "北海道之约", ids: northIds, draw: ticket, href: "#/aoba/detour", link: "继续去酒店",
@@ -43,6 +44,13 @@ const districts = {
 };
 const lessonLink = (id, text) => el("a", { href: "#/unit/" + id }, text + " →");
 
+const segments = {
+  u091: "01　散场之后 · 给澪的私信",
+  u097: "02　第二天 · 换个对象怎么说",
+  u103: "03　电台试录 · 能播出哪些声音",
+  u108: "04　第一期开播 · 照片背后的故事",
+};
+
 function district(state, route) {
   const { ids, draw, href, link, intro } = districts[route];
   const { visits } = state;
@@ -54,11 +62,33 @@ function district(state, route) {
       next ? lessonLink(next, "去" + town[next].place)
         : el("a", { href }, link + " →")),
     el("p", { class: "small dim" }, intro),
-    el("div", { class: route === "exhibit" || route === "radio" ? "aoba-directory exhibit-grid" : "aoba-directory" }, ids.map(id =>
+    el("div", { class: route === "exhibit" || route === "radio" ? "aoba-directory exhibit-grid" : "aoba-directory" }, ids.flatMap(id => [
+      route === "radio" && segments[id] ? el("h3", {}, segments[id]) : null,
       el("a", { href: "#/unit/" + id },
         route === "exhibit" ? exhibitArt(id, visits) : route === "radio" ? radioArt(id, { ...visits, u091: visits.u091 || visits.u090 }) : null,
         el("span", { class: "aoba-num" }, id.slice(1)),
-        el("b", {}, town[id].goal), el("small", { class: visits[id] ? "visited" : "" }, visits[id] ? "已到访" : town[id].place)))));
+        el("b", {}, town[id].goal), el("small", { class: visits[id] ? "visited" : "" }, visits[id] ? "已到访" : town[id].place))])));
+}
+
+const leads = {
+  laugh: ["みんなが{笑|わら}った{理由|りゆう}、{知|し}っていますか。", "大家知道当时为什么笑吗？"],
+  friend: ["この{写真|しゃしん}を{撮|と}ってくれたのは、{私|わたし}たちの{友達|ともだち}です。", "帮我们拍下这张照片的是我们的朋友。"],
+  signal: ["{手|て}を{上|あ}げたら、みんなで{笑|わら}う{約束|やくそく}でした。", "说好一举手，大家就一起笑。"],
+};
+
+export function episodePlayer(visits, episode = episodePlan(visits)) {
+  const approved = episode.source === "wait";
+  const [, last, translation] = radio.u112.choices[visits.u112];
+  const lines = [leads[episode.topic], approved
+    ? ["はい、こっちを{見|み}て！", "来，看这边！"]
+    : ["その{時|とき}、{先生|せんせい}が{突然踊|とつぜんおど}り{始|はじ}めました。", "就在那时，老师突然跳起舞来。"],
+    [last, translation]];
+  return el("div", { class: "radio-episode" },
+    el("b", {}, "第一期 · 照片里听不见的声音"),
+    el("button", { class: "ghost", onclick: () => playText(lines.map(([ja]) => plain(ja)).join("")) }, "▶ 连听三句"),
+    lines.map(([ja, zh], i) => el("div", {}, el("small", {}, i === 1 && approved ? "拍照的朋友 · 已获同意" : "我的旁白"),
+      voice(ja, i === 1 && approved ? "male" : "default"),
+      el("details", { class: "small" }, el("summary", {}, "看译文"), zh))));
 }
 
 async function home(state, signal) {
@@ -115,6 +145,8 @@ async function home(state, signal) {
   return el("section", { class: "aoba-hub" }, room,
     state.visits.u047 && !state.visits.u053 ? cue("おじゃまします！　" + greeting[0], "打扰啦！" + greeting[1]) : null,
     controls, message,
+    state.visits.u112 ? el("section", { class: "summer-print" }, radioArt("u112", state.visits),
+      episodePlayer(state.visits, state.episode), lessonLink("u112", "重录片头")) : null,
     letter ? el("section", { class: "summer-print radio-letter" }, radioArt("u096", state.visits),
       el("b", {}, "青叶町电台 · 给澪的私信"), voice(letter[1]), cue(letter[4], letter[5]),
       lessonLink("u096", "换一句私信")) : null,

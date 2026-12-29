@@ -124,7 +124,7 @@ export async function render(view, { id, signal, summary } = {}) {
             el("a", { href: "#/aoba/summer" }, "夏夜茶会 →"),
             el("a", { href: "#/aoba/outing" }, "夏日远足 →"),
             el("a", { href: "#/aoba/home" }, "我的公寓 →"))
-            : c.id === "c08" ? el("div", { class: "aoba-nav" }, el("a", { href: "#/aoba/radio" }, "青叶町电台 · 散场之后 →"),
+            : c.id === "c08" ? el("div", { class: "aoba-nav" }, el("a", { href: "#/aoba/radio" }, "青叶町电台 · 照片里听不见的声音 →"),
               el("a", { href: "#/aoba/home" }, "我的公寓 →"))
             : c.id === "c07" ? el("div", { class: "aoba-nav" }, el("a", { href: "#/aoba/exhibit" }, "青叶町摄影展 →"),
               el("a", { href: "#/aoba/home" }, "我的公寓 →"))

@@ -26,7 +26,7 @@ function listening(line, translation, name) {
 }
 
 
-export { ja, picture, note, pair, voice, face, cue, listening };
+export { ja, plain, picture, note, pair, voice, face, cue, listening };
 
 export function journeyControls(id, signal, area, status, onSave, save = saveStop) {
   let saving = false;

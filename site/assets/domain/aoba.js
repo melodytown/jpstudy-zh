@@ -3,7 +3,7 @@ import { radio } from "./radio.js";
 import { detour } from "./detour.js";
 import { north } from "./north.js";
 
-// 青叶町只保存场景选项与房间布置，课文、地图和纪念品都由固定数据还原。
+// 青叶町只保存场景、片头选材与房间布置的选项，课文、地图和纪念品都由固定数据还原。
 export const summer = {
   u048: { place: "河堤", jp: "川のそば", goal: "赶在雨前回去", choices: {
     hall: ["河堤速写", "{雨|あめ}が{降|ふ}らないあいだに{会議室|かいぎしつ}に{戻|もど}りましょう。", "趁还没下雨，回会议室吧。"],
@@ -95,15 +95,26 @@ const object = value => value && typeof value === "object" && !Array.isArray(val
 
 export function validTown(state) {
   if (!object(state) || !object(state.visits) || !object(state.room)) return false;
+  if (state.episode !== undefined) {
+    const e = state.episode;
+    if (!state.visits.u112 || !object(e) || Object.keys(e).length !== 2 || !["laugh", "friend", "signal"].includes(e.topic)
+      || !["wait", "own"].includes(e.source)) return false;
+  }
   return Object.entries(state.visits).every(([id, key]) =>
     Object.hasOwn(town, id) && typeof key === "string" && Object.hasOwn(town[id].choices, key))
     && Object.entries(state.room).every(([name, key]) =>
       Object.hasOwn(furnishings, name) && typeof key === "string" && Object.hasOwn(furnishings[name], key));
 }
 
+export function episodePlan(visits) {
+  return { topic: visits.u108 || visits.u096 || "laugh", source: visits.u105 || "own" };
+}
+
 export function changeTown(previous, visit, room) {
   const visits = visit ? { ...previous.visits, [visit.id]: visit.choice } : previous.visits;
-  const next = { visits, room: { ...previous.room, ...room } };
+  const next = { ...previous, visits, room: { ...previous.room, ...room } };
+  // 只在重新录制片头时更新选材，重练采访或布置房间都保留上次播出的版本。
+  if (visit?.id === "u112") next.episode = episodePlan(visits);
   if (!validTown(next)) throw Error("无效的青叶町记录");
   return next;
 }

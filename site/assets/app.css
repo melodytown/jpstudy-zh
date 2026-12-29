@@ -1814,6 +1814,11 @@ label.inline select { flex: 1 1 200px; min-width: 0; max-width: 100%; }
 .radio-picture { width: min(100%, 570px); justify-self: center; }
 .radio-line { min-height: 3.5em; padding: 12px; border-bottom: 2px dashed var(--line2); text-align: center; }
 .radio-chips button:disabled { opacity: .4; }
+.radio-scene .rail-pair button:nth-child(3):last-child { grid-column: 1 / -1; }
+.exhibit-grid > h3 { grid-column: 1 / -1; margin: 14px 0 2px; font-size: 1rem; }
+.radio-episode { display: grid; gap: 10px; text-align: left; padding: 12px 0; }
+.radio-episode > div { border-left: 3px solid var(--accent); padding-left: 12px; }
+.radio-episode .shop-voice { display: block; text-align: left; margin: 5px 0; }
 .radio-letter > .shop-voice { display: block; margin: 8px auto; }
 .radio-letter .rail-cue { text-align: left; margin-bottom: 10px; }
 .aoba-directory.exhibit-grid > a { display: grid; grid-template-columns: auto 1fr auto; padding: 10px; }
