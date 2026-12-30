@@ -243,7 +243,7 @@ test("青叶町电台的两种拍法和各站回话都能独立读写", async ()
   const { exhibit } = await import("../site/assets/domain/exhibit.js");
   assert.deepEqual(radioIds, Array.from({ length: 22 }, (_, i) => "u" + String(i + 91).padStart(3, "0")));
   const { tea, teaIds, letters } = await import("../site/assets/domain/tea.js");
-  assert.deepEqual(teaIds, Array.from({ length: 12 }, (_, i) => "u" + (i + 113)));
+  assert.deepEqual(teaIds, Array.from({ length: 23 }, (_, i) => "u" + (i + 113)));
   assert.deepEqual(Object.keys(letters), Object.keys(tea.u117.choices));
   assert.notEqual(letters.warm.audio[0], letters.loud.audio[0]);
   assert.deepEqual(Object.keys(photos), Object.keys(exhibit.u090.choices));
@@ -270,6 +270,14 @@ test("青叶町电台的两种拍法和各站回话都能独立读写", async ()
   const revised = changeTown(interview, { id: "u105", choice: "own" });
   assert.deepEqual(revised.episode, { topic: "friend", source: "wait" });
   assert.deepEqual(changeTown(revised, { id: "u112", choice: "story" }).episode, { topic: "signal", source: "own" });
+  const both = changeTown(revised, { id: "u135", choice: "friend" });
+  const picked = changeTown(both, { id: "u132", choice: "door" });
+  assert.deepEqual(picked.finale, { listener: "both", clip: "sample", detail: "rain" });
+  assert.deepEqual(picked.episode, recorded.episode);
+  assert.equal(changeTown(picked, { id: "u135", choice: "place" }).finale.clip, "door");
+  assert.ok(!validTown({ ...picked, finale: { ...picked.finale, clip: "unapproved" } }));
+  assert.ok(!validTown({ ...picked, finale: undefined }));
+  assert.ok(!validTown({ ...initial, finale: both.finale }));
   assert.ok(!validTown({ ...initial, episode: recorded.episode }));
   assert.ok(!validTown({ ...recorded, episode: { topic: "fake", source: "wait" } }));
 });

@@ -721,7 +721,7 @@ scenario("接话时可以只看中文提示，逐句揭晓，换角色后重新�
   assert.equal(await page.evaluate(() => document.body.scrollWidth), 320);
 });
 
-for (const id of ["c01", "c02", "c03", "c04", "c05", "c06", "c07", "c08"]) {
+for (const id of ["c01", "c02", "c03", "c04", "c05", "c06", "c07", "c08", "c09"]) {
   scenario(id + " 通关后次日换故事，失利保留印章、回看错题且不打卡", async page => {
     await page.route("https://**/*", r => r.abort());
     await page.setViewportSize({ width: 360, height: 780 });
@@ -1095,8 +1095,8 @@ for (const branch of [0, 1]) {
     await page.locator('.chapter a[href="#/aoba/tea"]').click();
     const cards = page.locator(".exhibit-grid a");
     await cards.first().waitFor();
-    assert.equal(await cards.count(), 12);
-    assert.equal(new Set(await cards.locator("svg").evaluateAll(ns => ns.map(n => n.innerHTML))).size, 12);
+    assert.equal(await cards.count(), 23);
+    assert.equal(new Set(await cards.locator("svg").evaluateAll(ns => ns.map(n => n.innerHTML))).size, 23);
     await width("茶屋目录");
     await cards.first().click();
     for (const [i, [id, stop]] of Object.entries(tea).entries()) {
@@ -1117,10 +1117,20 @@ for (const branch of [0, 1]) {
       }
       await area.locator(".rail-audio").last().locator("summary").first().click();
       assert.ok((await area.innerText()).includes(question.prompt));
+      if (id === "u125") assert.match(await area.innerText(), branch ? /在群里问了/ : /私下问了/);
+      if (id === "u128") assert.match(await area.innerText(), branch ? /群友说/ : /你要核实/);
       await width(id);
       await press(".rail-pair:last-child button", 1 - question.correct);
       assert.equal(await page.locator(".radio-scene .shop-status").innerText(), question.hint);
       await press(".rail-pair:last-child button", question.correct);
+      if (id === "u128") {
+        await press(".tea-sequence button", 0);
+        assert.match(await page.locator(".radio-scene .shop-status").innerText(), /播放键/);
+        for (const n of [1, 2, 0]) await press(".tea-sequence button", n);
+        await press("button", 0);
+        assert.match(await page.locator(".radio-scene .shop-status").innerText(), /转述/);
+        await press("button", 1);
+      }
       if (id === "u122") {
         await press(".tea-labels button", 0);
         assert.match(await page.locator(".radio-scene .shop-status").innerText(), /推断/);
@@ -1134,6 +1144,14 @@ for (const branch of [0, 1]) {
       await width(id);
       await area.locator("a.btn").click();
     }
+    const player = page.locator(".summer-print .tea-finale");
+    await player.waitFor();
+    assert.equal(await player.locator("details").count(), 6);
+    assert.match(await player.textContent(), branch ? /坐在门边/ : /窗边的客人/);
+    if (!branch) {
+      await player.locator(".tea-sounds button").click();
+      await player.locator("[role=status]").filter({ hasText: "正在播放" }).waitFor();
+    } else assert.match(await player.locator(".tea-clip").innerText(), /いらっしゃいませ/);
     await page.locator(".tea-question").waitFor();
     assert.ok((await page.locator(".tea-question").innerText()).includes(tea.u124.choices[expected.u124][0]));
     await width("采访便签");
@@ -1146,7 +1164,9 @@ for (const branch of [0, 1]) {
     });
     assert.deepEqual(data.cards, []);
     assert.deepEqual(data.units[0].visits, expected);
+    assert.deepEqual(data.units[0].finale, { listener: expected.u117, clip: expected.u132, detail: expected.u131 });
     await page.reload();
+    await player.waitFor();
     await page.locator(".tea-question a").click();
     await area.getByText("再练一次").click();
     await press(".rail-pair:last-child button", tea.u124.correct);
@@ -1156,6 +1176,38 @@ for (const branch of [0, 1]) {
     assert.ok((await area.innerText()).includes(tea.u124.choices[expected.u124][0]));
   });
 }
+
+scenario("茶屋终幕跳课、换素材、保留旧版，重录后与第一期一起回放", async page => {
+  await page.route("https://**/*", r => r.abort());
+  await page.setViewportSize({ width: 375, height: 812 });
+  page.setDefaultTimeout(5000);
+  await page.goto("/#/unit/u135");
+  const area = page.locator(".radio-scene .rail-area");
+  async function finish() {
+    await area.locator(".rail-pair:last-child button").first().click();
+    await area.locator(".rail-pair button").first().click();
+    await area.locator(".shop-answer").first().click();
+    await area.locator(".tea-finale").waitFor();
+  }
+  await finish();
+  assert.match(await area.innerText(), /示范片尾/);
+  assert.equal(await area.locator('a[href="#/challenge/c09"]').count(), 1);
+  assert.equal(await area.locator('a[href="#/unit/u136"]').count(), 1);
+  await page.evaluate(async () => {
+    const { saveTown } = await import("/assets/storage/aoba.js");
+    for (const [id, choice] of [["u112", "story"], ["u117", "loud"], ["u132", "door"]]) await saveTown({ id, choice });
+  });
+  await page.goto("/#/aoba/home");
+  assert.match(await page.locator(".tea-clip").innerText(), /示范片尾/);
+  await page.locator('a[href="#/unit/u135"]').first().click();
+  await area.getByText("再练一次").click();
+  await finish();
+  await area.locator("a.btn").click();
+  await page.locator(".summer-print .tea-finale").waitFor();
+  assert.equal(await page.locator(".summer-print .radio-episode").count(), 2);
+  assert.match(await page.locator(".tea-clip").innerText(), /三秒门响/);
+  assert.match(await page.locator(".tea-finale").textContent(), /坐在门边/);
+});
 
 scenario("青叶町电台跳课只用旁白，第三张采访卡与授权回复在重录后生效", async page => {
   await page.route("https://**/*", r => r.abort());

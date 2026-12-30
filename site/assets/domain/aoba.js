@@ -1,5 +1,5 @@
 import { exhibit } from "./exhibit.js";
-import { tea } from "./tea.js";
+import { tea, finalePlan } from "./tea.js";
 import { radio } from "./radio.js";
 import { detour } from "./detour.js";
 import { north } from "./north.js";
@@ -96,6 +96,12 @@ const object = value => value && typeof value === "object" && !Array.isArray(val
 
 export function validTown(state) {
   if (!object(state) || !object(state.visits) || !object(state.room)) return false;
+  if (state.finale !== undefined || state.visits.u135 !== undefined) {
+    const f = state.finale;
+    if (!state.visits.u135 || !object(f) || Object.keys(f).length !== 3
+      || !["warm", "loud", "both"].includes(f.listener) || !["door", "welcome", "sample"].includes(f.clip)
+      || !["rain", "voice"].includes(f.detail)) return false;
+  }
   if (state.episode !== undefined) {
     const e = state.episode;
     if (!state.visits.u112 || !object(e) || Object.keys(e).length !== 2 || !["laugh", "friend", "signal"].includes(e.topic)
@@ -116,6 +122,7 @@ export function changeTown(previous, visit, room) {
   const next = { ...previous, visits, room: { ...previous.room, ...room } };
   // 只在重新录制片头时更新选材，重练采访或布置房间都保留上次播出的版本。
   if (visit?.id === "u112") next.episode = episodePlan(visits);
+  if (visit?.id === "u135") next.finale = finalePlan(visits);
   if (!validTown(next)) throw Error("无效的青叶町记录");
   return next;
 }

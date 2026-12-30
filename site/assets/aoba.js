@@ -1,5 +1,6 @@
 import { exhibitIds } from "./domain/exhibit.js";
 import { tea, teaIds } from "./domain/tea.js";
+import { finalePlayer } from "./components/tea-finale.js";
 import { teaArt } from "./components/tea-art.js";
 import { radio, radioIds } from "./domain/radio.js";
 import { radioArt } from "./components/radio-art.js";
@@ -30,8 +31,8 @@ export function townNav(current = "") {
 
 const townIds = Object.keys(town);
 const districts = {
-  tea: { title: "青叶町电台 · 最后一声门响", ids: teaIds, draw: () => null, href: "#/aoba/home", link: "回公寓看采访便签",
-    intro: "一封只说了半句的来信，把你们带回木之叶茶屋。听雨声、读两位常客的信，再决定该问谁、问什么。" },
+  tea: { title: "青叶町电台 · 最后一声门响", ids: teaIds, draw: () => null, href: "#/challenge/c09", link: "挑战「語」印",
+    intro: "一封只说了半句的来信，把你们带回木之叶茶屋。听雨声、读两位常客的信，重听被漏掉的后半句，给第二期节目写一段更正。" },
   radio: { title: "青叶町电台 · 照片里听不见的声音", ids: radioIds, draw: () => null, href: "#/challenge/c08", link: "挑战「心」印",
     intro: "摄影展结束了，澪却不想马上分享合影。和咲一起听留言、排短剧，为第一期节目选一段开场白。每一站都可以单独开始。" },
   exhibit: { title: "青叶町摄影展", ids: exhibitIds, draw: () => null, href: "#/challenge/c07", link: "挑战「礼」印",
@@ -53,6 +54,9 @@ const segments = {
   u113: "01　茶屋收音 · 雨声里的三秒钟",
   u118: "02　剪辑室 · 一句话有几种听法",
   u122: "03　告别传言 · 还有什么没听到",
+  u125: "04　回到现场 · 听完后半句",
+  u129: "05　写更正稿 · 事实和感受",
+  u132: "06　第二期开播 · 门换了，茶还在",
   u091: "01　散场之后 · 给澪的私信",
   u097: "02　第二天 · 换个对象怎么说",
   u103: "03　电台试录 · 能播出哪些声音",
@@ -155,6 +159,8 @@ async function home(state, signal) {
   return el("section", { class: "aoba-hub" }, room,
     state.visits.u047 && !state.visits.u053 ? cue("おじゃまします！　" + greeting[0], "打扰啦！" + greeting[1]) : null,
     controls, message,
+    state.visits.u135 ? el("section", { class: "summer-print" }, teaArt("u135", state.visits),
+      finalePlayer(state.visits, state.finale, signal), lessonLink("u135", "重录第二期")) : null,
     question ? el("section", { class: "summer-print tea-question" }, teaArt("u124", state.visits),
       el("b", {}, "采访便签 · " + question[0]), voice(question[1]),
       el("details", { class: "small" }, el("summary", {}, "看译文"), question[2]),

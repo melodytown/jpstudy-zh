@@ -2,7 +2,7 @@ import { el } from "../core/dom.js";
 import { stopPlayback } from "../services/audio.js";
 
 // 两段课堂拟音用相同的雨滴节奏。第二段减弱雨声，让木门铰链的摩擦声露出来。
-function renderRain(buffer, quiet) {
+function renderRain(buffer, quiet, doorOnly) {
   const pcm = buffer.getChannelData(0);
   const rate = buffer.sampleRate;
   let seed = 114, low = 0, drop = 0, phase = 0;
@@ -20,11 +20,11 @@ function renderRain(buffer, quiet) {
     const hinge = creak * (.68 + .32 * Math.sin(u * 92)) *
       (Math.sin(phase) + .34 * Math.sin(phase * 2.02) + .23 * noise);
     const latch = u > 0 ? Math.exp(-50 * u) * (noise + Math.sin(u * 1100)) : 0;
-    pcm[i] = (rain + (quiet ? .14 : 0) * (hinge + latch)) * Math.min(1, t * 18, (buffer.duration - t) * 12);
+    pcm[i] = ((doorOnly ? 0 : rain) + (quiet ? .14 : 0) * (hinge + latch)) * Math.min(1, t * 18, (buffer.duration - t) * 12);
   }
 }
 
-export function teaSounds(signal) {
+export function teaSounds(signal, doorOnly = false) {
   let context, playing;
   const status = el("div", { class: "small dim", role: "status" });
   const stop = () => {
@@ -44,7 +44,7 @@ export function teaSounds(signal) {
       if (signal.aborted || !panel.isConnected) return;
       stop();
       const buffer = context.createBuffer(1, context.sampleRate * 3, context.sampleRate);
-      renderRain(buffer, quiet);
+      renderRain(buffer, quiet, doorOnly);
       playing = context.createBufferSource();
       playing.buffer = buffer;
       playing.connect(context.destination);
@@ -55,10 +55,12 @@ export function teaSounds(signal) {
       };
       playing.start();
     } catch {
-      status.textContent = "无法播放，请展开下方的文字记录。";
+      status.textContent = doorOnly ? "无法播放。门闩轻响后，木门吱呀一声打开。" : "无法播放，请展开下方的文字记录。";
     }
   };
-  const panel = el("div", { class: "tea-sounds" },
+  const panel = doorOnly ? el("div", { class: "tea-sounds" },
+    el("button", { class: "ghost", onclick: () => play(true, "三秒门响") }, "▶ 三秒门响 · 拟音"), status)
+    : el("div", { class: "tea-sounds" },
     el("div", { class: "small" }, "现场拟音 · 每段 3 秒"),
     el("div", { class: "rail-pair" }, ["最初", "十分钟后"].map((label, i) =>
       el("button", { class: "ghost", onclick: () => play(i === 1, label) }, "▶ " + label))),

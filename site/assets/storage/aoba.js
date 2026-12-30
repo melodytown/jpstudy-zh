@@ -6,7 +6,8 @@ export const TOWN_KEY = "journal:aoba:1";
 function state(row) {
   if (!row) return { visits: {}, room: {} };
   if (!validTown(row)) throw Error("无法读取青叶町记录");
-  return { visits: row.visits, room: row.room, ...(row.episode && { episode: row.episode }) };
+  return { visits: row.visits, room: row.room, ...(row.episode && { episode: row.episode }),
+    ...(row.finale && { finale: row.finale }) };
 }
 
 export async function readTown() {

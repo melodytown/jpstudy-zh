@@ -171,7 +171,7 @@ test("V2 发行数据覆盖九幕、26 篇与全词表，语法按配额匀散�
     assert.equal(u.chapterId, chapter.id);
     const unit = read("units/" + u.id);
     if (!n) assert.equal(u.scene, chapter.scene);
-    else if (n <= 124 || unit.lesson) {
+    else if (n <= 135 || unit.lesson) {
       const { lesson, words, sentences, drills } = unit;
       assert.equal(u.scene, lesson.title);
       if (lesson.signs) assert.ok(lesson.caption && lesson.signs.every(row => row.length === 4 && row.every(Boolean)));
@@ -181,7 +181,7 @@ test("V2 发行数据覆盖九幕、26 篇与全词表，语法按配额匀散�
       const dialogue = sentences.slice(0, lesson.turns);
       assert.ok(dialogue.every(s => s.src === "dialogue" && s.zh && s.ruby.map(r => r[0]).join("") === s.ja));
       if (n <= 10) assert.equal(sentences.length, lesson.turns);
-      if (n <= 124) {
+      if (n <= 135) {
         assert.equal(new Set(lesson.roles).size, 2, u.id);
         assert.ok(lesson.roles.includes("你") && lesson.turns % 2 === 0, u.id);
         assert.ok(lesson.signs.length >= 2 && (lesson.model || lesson.swap?.answers.length), u.id);
@@ -190,7 +190,7 @@ test("V2 发行数据覆盖九幕、26 篇与全词表，语法按配额匀散�
         assert.ok(drills.some(d => d.type === "order" && d.answer === target), u.id);
       }
       const core = words.filter(w => w.inDialogue);
-      if (n >= 74 && n <= 124) {
+      if (n >= 74 && n <= 135) {
         assert.equal(lesson.turns, 6);
         assert.ok(core.length && lesson.checks.length >= 2, u.id);
       }
@@ -271,12 +271,12 @@ test("能力护照处理跳课和全程完成，推定进度不计入语法或�
   assert.deepEqual([n5.known, n5.covered, n5.passed, n5.grammar], [21, 2, 1, 81]);
 });
 
-test("前八篇十六个故事，128 步都有线索并覆盖每课", () => {
+test("前九篇十八个故事，144 步都有线索并覆盖每课", () => {
   const read = file => JSON.parse(fs.readFileSync(new URL("../site/data/" + file + ".json", import.meta.url)));
   const kana = read("units/u000");
   assert.deepEqual(kana.drills.filter(d => d.type === "order").map(d => d.answer), ["えき", "バス", "トイレ", "ホテル"]);
-  const chapters = read("challenges").slice(0, 8);
-  assert.deepEqual(chapters.map(c => c.chapterId), ["c01", "c02", "c03", "c04", "c05", "c06", "c07", "c08"]);
+  const chapters = read("challenges").slice(0, 9);
+  assert.deepEqual(chapters.map(c => c.chapterId), ["c01", "c02", "c03", "c04", "c05", "c06", "c07", "c08", "c09"]);
   const covered = new Set();
   for (const chapter of chapters) {
     assert.notEqual(chapter.mission, chapter.alternate.title);
@@ -301,7 +301,7 @@ test("前八篇十六个故事，128 步都有线索并覆盖每课", () => {
       }
     }
   }
-  assert.equal(covered.size, 113);
+  assert.equal(covered.size, 136);
 });
 
 test("26 篇御朱印通关挑战覆盖全篇章且题组规范，目标路线统计准确", async () => {

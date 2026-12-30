@@ -127,6 +127,85 @@ function question(v) {
     ${at(308,154,1.09,pencil,-6)}${at(45,171,1.02,sprig,-12)}`;
 }
 
+const phone = (text, color) => `${rect(-69,-85,138,178,ink,16)}${rect(-61,-77,122,158,color,11)}
+  ${rect(-21,-70,42,6,ink,3)}${rect(-49,-42,98,49,cream,12)}${label(0,-11,20,ink,text)}
+  ${disk(0,43,23,teal)}${line("M-12 32q-1 20 24 22M-12 32l5 7M12 54l-6-6",cream,7)}`;
+const tick = (x,y) => at(x,y,1,disk(0,0,16,teal)+line("M-8 0l6 7L9-7",cream,4));
+const clock = `${disk(0,2,53,ink)}${disk(0,0,50,tomato)}${disk(0,0,44,cream)}
+  ${repeat(12,i=>at(0,0,1,rect(-2,-39,4,i%3?5:9,ink),i*30))}
+  ${line("M0 0L14 20",ink,6)}${line("M0 0L-28-16",tomato,4)}${disk(0,0,5,ink)}`;
+const mic = `${rect(-32,48,64,9,ink,5)}${rect(-4,12,8,40,ink)}${line("M-28-14v10a28 28 0 0 0 56 0v-10",gold,5)}
+  ${rect(-20,-48,40,62,ink,20)}${repeat(5,i=>rect(-14,-36+i*8,28,3,cream,2))}${disk(0,4,4,tomato)}`;
+const cardText = (x,y,s) => at(x,y,1,rect(-80,-22,160,44,cream,10)+label(0,7,19,ink,s));
+function draft(v) {
+  return `${table}${at(114,91,.91,phone("下書き",mint),-9)}
+    ${at(291,84,1,paper(160,121)+at(0,-55,.8,tape,11)+label(0,-14,20,wood,v.u124==="group"?"みんなへ":"お店の方へ")
+      +line("M-56 6H51M-56 21H27",peach,5),6)}
+    ${at(417,137,.84,cup)}${at(284,144,1.15,pencil,-9)}${at(27,151,.68,sprig,2)}`;
+}
+function halfway() {
+  return `${rect(0,0,480,180,dusk)}${rect(20,14,440,154,ink,14)}
+    ${bar(41,72,28,mint)}${bar(252,72,27,"#4c6575")}${line("M240 31v85",gold,4)}
+    ${rect(46,109,389,6,"#668693",3)}${rect(46,109,193,6,gold,3)}${disk(240,112,9,tomato)}
+    ${label(84,145,20,cream,"00:06")}${label(397,145,20,cream,"00:12")}
+    ${at(240,74,1,disk(0,0,28,tomato)+rect(-11,-12,8,24,cream)+rect(4,-12,8,24,cream))}
+    ${label(143,42,18,mint,"あの音は…")}${label(334,43,18,cream,"後半　？")}`;
+}
+function closingTime() {
+  return `${windowPane}${at(372,87,1.04,stand)}${desk}${at(95,74,1.1,clock)}${tag(95,148,"16:50")}
+    ${at(210,98,.83,phone("お店",peach),8)}${tag(375,146,"17:00 まで")}`;
+}
+function callback() {
+  return `${rect(0,0,480,180,"#94cfc5")}${at(20,28,1.64,sakiDrawing)}
+    ${at(384,86,1.05,door)}${desk}${at(216,87,.88,phone("着信",peach),-9)}
+    ${line("M286 39l16-17M291 58l22-4M295 80l18 5",cream,5)}
+    ${at(344,147,.57,recorder,4)}${at(448,164,.82,sprig)}`;
+}
+function memories() {
+  return `${table}${at(142,86,1,paper(224,134)+at(0,0,.81,stand)+at(6,-65,1,tape,5),-8)}
+    ${at(357,96,1.1,recorder,9)}${at(360,30,1,line("M-46 2q42-25 92 0l-4-14M46 2l-16 3",cream,4))}
+    ${at(58,136,.85,cup)}${at(210,144,.84,cup)}`;
+}
+function station() {
+  const train = rect(0,20,470,95,cream,14)+repeat(8,i=>rect(16+i*60,35,43,36,dusk,4))+rect(0,82,470,15,teal);
+  return `${rect(0,0,480,180,"#82b9ca")}${at(-47,0,1,train)}${rect(0,113,480,67,ink)}
+    ${line("M0 133h480",gold,6)}${at(321,81,1,rect(-9,-24,18,126,wood)+rect(-116,-55,232,61,ink,5)
+    +label(0,-15,24,cream,"片道　2 時間"))}${at(87,98,.85,phone("電話",mint),-10)}
+    ${at(410,124,.8,letter(peach),7)}`;
+}
+function storm() {
+  return `${windowPane}${rain(86)}${at(55,11,1.47,mioDrawing("think"))}
+    ${at(325,58,1,rect(-118,-35,236,70,cream,21)+label(0,8,22,ink,"いらっしゃいませ"))}
+    ${line("M226 38l-17 40m50-45-20 57m71-62-25 65m91-66-21 62m64-54-15 48","#6aa5b8",8)}
+    ${desk}${at(312,139,.7,recorder,4)}${at(423,142,.74,cup)}`;
+}
+function clips(v) {
+  return `${rect(0,0,480,180,teal)}${at(108,88,1,paper(177,139,v.u132==="door"?gold:cream)
+    +at(0,-12,.59,door)+tag(0,47,"3 秒だけ"),-3)}
+    ${at(369,88,1,paper(177,139,v.u132==="welcome"?gold:cream)+at(0,-15,.8,mic)+tag(0,47,"ひと言"),3)}
+    ${disk(239,86,23,tomato)}${label(239,94,23,cream,"か")}
+    ${v.u132?tick(v.u132==="door"?178:441,32):""}`;
+}
+function thanks() {
+  return `${table}${at(239,84,1,paper(239,122)+at(4,-62,1,tape,-5)+label(0,-10,26,teal,"こちらこそ")
+    +label(0,23,19,wood,"ありがとう")+line("M-60 35q58 8 121-3",tomato),-6)}
+    ${at(69,115,.95,cup)}${at(399,134,.76,letter(mint),9)}${at(418,100,.95,sprig,19)}
+    ${at(226,154,1,pencil,4)}`;
+}
+function scripts() {
+  return `${rect(0,0,480,180,dusk)}${at(65,99,.97,mic)}${at(360,50,1.22,mioDrawing("smile"))}
+    ${cardText(199,46,"友達として")}${cardText(283,126,"担当として")}${line("M145 79v46h36l-8-9m8 9-8 9",gold,5)}
+    ${at(330,42,.53,letter(mint),9)}${bar(11,22,12,mint)}`;
+}
+function secondShow() {
+  return `${rect(0,0,480,180,"#f4bd76")}${disk(409,45,30,cream)}${at(233,95,1.08,stand)}
+    ${at(9,28,1.61,sakiDrawing)}${at(344,34,1.23,mioDrawing("smile"))}
+    ${desk}${at(161,119,.91,mic)}${at(345,135,.86,cup)}${at(68,140,.67,cup)}
+    ${rect(168,5,139,34,tomato,8)}${label(237,29,21,cream,"ON AIR  02")}
+    ${at(248,145,1,rect(-64,-19,128,38,cream,6)+label(0,8,22,teal,"営業中"))}
+    ${at(462,167,.98,sprig,-6)}`;
+}
+
 const scenes = {
   u113: ["咲撑着红伞来到挂着木之叶暖帘的茶屋", shelter],
   u114: ["最初雨点密集，十分钟后小雨中露出茶屋木门", recordings],
@@ -140,6 +219,17 @@ const scenes = {
   u122: ["澪把录音停在了半句话上", pause],
   u123: ["群聊里问号变成了惊叹号", rumor],
   u124: ["桌上摆着还没发出的采访便签", question],
+  u125: ["未发出的草稿与提问便签", draft],
+  u126: ["录音停在十二秒中的第六秒", halfway],
+  u127: ["四点五十分，店主五点要出门", closingTime],
+  u128: ["手指移向录音机时电话响起", callback],
+  u129: ["两杯茶与一张旧照片，门响正在回放", memories],
+  u130: ["车站旁写着单程两小时，手机上是电话", station],
+  u131: ["雨点打在窗上，盖过了店员的招呼声", storm],
+  u132: ["三秒门响与一句招呼，只能选一个", clips],
+  u133: ["茶杯旁留着一张回谢卡", thanks],
+  u134: ["私信和节目稿分别写给朋友和听众", scripts],
+  u135: ["茶屋挂着营业中的牌子，第二期亮灯", secondShow],
 };
 
 export function teaArt(id, visits) {
