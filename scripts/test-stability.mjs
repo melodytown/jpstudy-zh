@@ -70,6 +70,49 @@ scenario("语法详情全量中文说明和例句译文，窄屏接续可换行"
   assert.deepEqual(errors, []);
 });
 
+scenario("手机导航贴底，拖动时同步淡入淡出，收放不跳页也不改变课程", async page => {
+  await page.route("https://**/*", route => route.abort());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/unit/u002", { waitUntil: "domcontentloaded" });
+  await page.locator(".foot-nav").waitFor();
+  const panel = page.locator("#mobile-dock");
+  const settle = () => page.evaluate(async () => {
+    for (const element of document.querySelectorAll("#mobile-dock, #m-summon-zone, #m-sub-collapse")) {
+      await Promise.allSettled(element.getAnimations().map(a => a.finished));
+    }
+  });
+  const state = () => panel.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return { y: rect.y, bottom: rect.bottom, alpha: Number(getComputedStyle(el).opacity), scrollY };
+  });
+  await settle();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const open = await state();
+  assert.equal(open.bottom, 844);
+  await page.mouse.move(195, open.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(195, open.y + 65, { steps: 5 });
+  const down = await state();
+  assert.ok(down.y > open.y && down.alpha > 0 && down.alpha < 1);
+  await page.mouse.up();
+  await settle();
+  const closed = await state();
+  assert.equal(closed.alpha, 0);
+  assert.equal(closed.scrollY, open.scrollY);
+  await page.mouse.move(195, 824);
+  await page.mouse.down();
+  await page.mouse.move(195, 760, { steps: 5 });
+  const up = await state();
+  assert.ok(up.y < closed.y && up.alpha > 0 && up.alpha < 1);
+  await page.mouse.up();
+  await settle();
+  assert.deepEqual(await state(), open);
+  assert.equal(new URL(page.url()).hash, "#/unit/u002");
+  await page.locator("#m-sub-slot [data-route=kana]").click();
+  await page.waitForURL("**/#/kana");
+  assert.equal(await panel.getAttribute("aria-hidden"), "false");
+});
+
 scenario("手机语法手册按需展开，过滤、收藏与深链仍能打开同一条", async page => {
   await page.route("https://**/*", r => r.abort());
   await page.setViewportSize({ width: 436, height: 789 });
@@ -90,19 +133,60 @@ scenario("手机语法手册按需展开，过滤、收藏与深链仍能打开�
   assert.equal(await page.locator(".acc-body").count(), 1);
 });
 
-scenario("课程地图只创建展开篇章的卡片，折叠后再展开没有重复", async page => {
+scenario("课程地图默认逐层收起，只创建展开篇章的卡片，重新展开没有重复", async page => {
   await page.route("https://**/*", r => r.abort());
+  await page.setViewportSize({ width: 390, height: 789 });
+  await page.evaluate(() => localStorage.setItem("phaseOpen:s1", "1"));
   await page.goto("/#/units", { waitUntil: "domcontentloaded" });
-  await page.locator(".phase-block.open .unit-card").first().waitFor();
-  assert.equal(await page.locator(".phase-block:not(.open) .unit-card").count(), 0);
-  const block = page.locator(".phase-block").nth(1);
+  const block = page.locator(".phase-block").first();
   const head = block.locator(".phase-head");
+  await head.waitFor();
+  assert.equal(await page.locator(".phase-block.open, .unit-card").count(), 0);
+  assert.equal(await head.getAttribute("aria-current"), "step");
+  assert.equal(await page.getByRole("link", { name: "继续学习", exact: true }).getAttribute("href"), "#/unit/u000");
+  assert.doesNotMatch(await page.locator("#main").innerText(), /每幕的目标等级仅供参考/);
   await head.click();
+  assert.equal(await block.locator(".chapter[open], .unit-card").count(), 0);
+  const chapter = block.locator(".chapter > summary[aria-current]");
+  await chapter.click();
+  await block.locator('.unit-card[aria-current][href="#/unit/u000"]').waitFor();
   const count = await block.locator(".unit-card").count();
   assert.ok(count > 0);
   await head.click();
   await head.click();
+  assert.equal(await block.locator(".chapter[open]").count(), 0);
+  await chapter.click();
+  await block.locator(".unit-card").first().waitFor();
   assert.equal(await block.locator(".unit-card").count(), count);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await head.waitFor();
+  assert.equal(await page.locator(".phase-block.open").count(), 0);
+});
+
+scenario("当前幕、篇、课与继续学习一致，指定篇章链接不改变进度", async page => {
+  await page.route("https://**/*", r => r.abort());
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.evaluate(async () => {
+    const { ensureUnitCards } = await import("/assets/srs.js");
+    for (let n = 0; n < 34; n++) await ensureUnitCards("u" + String(n).padStart(3, "0"), []);
+  });
+  await page.goto("/#/units/c01", { waitUntil: "domcontentloaded" });
+  await page.locator(".chapter[open] .unit-card").first().waitFor();
+  assert.equal(await page.locator(".phase-block.open").count(), 1);
+  assert.equal(await page.locator(".chapter[open]").count(), 1);
+  assert.equal(await page.locator(".chapter > summary[aria-current]").count(), 0);
+  const current = page.locator(".phase-block.is-current");
+  assert.equal(await current.getAttribute("data-order"), "2");
+  await current.locator(".phase-head").click();
+  const chapter = current.locator(".chapter > summary[aria-current]");
+  assert.match(await chapter.innerText(), /04[\s\S]*2\/10 课/);
+  await chapter.click();
+  const unit = current.locator(".unit-card[aria-current]");
+  await unit.waitFor();
+  assert.equal(await unit.getAttribute("href"), "#/unit/u034");
+  assert.equal(await page.locator(".map-resume").getAttribute("href"), await unit.getAttribute("href"));
+  await page.locator(".map-resume").click();
+  await page.waitForURL("**/#/unit/u034");
 });
 
 scenario("导航徽标和页面共用当次数据，每张表最多一次全量读取", async page => {
@@ -116,7 +200,7 @@ scenario("导航徽标和页面共用当次数据，每张表最多一次全量�
     };
   });
   const counts = {};
-  for (const [path, selector] of [["", ".start-card"], ["units", ".unit-card"], ["unit/u002", ".foot-nav"], ["review", "h1.page"], ["settings", ".theme-row"]]) {
+  for (const [path, selector] of [["", ".start-card"], ["units", ".phase-head"], ["unit/u002", ".foot-nav"], ["review", "h1.page"], ["settings", ".theme-row"]]) {
     await page.goto("/index.html?test=" + path + "#/" + path, { waitUntil: "domcontentloaded" });
     await page.locator("#main " + selector).first().waitFor();
     counts[path] = await page.evaluate(() => window.reads);

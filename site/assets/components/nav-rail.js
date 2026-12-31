@@ -1,6 +1,6 @@
 // 方案 C · 双层分组居中滑轨（Dual-Layer Kinetic Rail）
 // 桌面端：顶部居中主滑轨 + 弹性展开二级子滑轨 + 磁吸幽灵悬停 + 滚动吸顶微缩
-// 移动端：底部居中 5 组悬浮主滑轨 + 上方弹性浮出二级子滑轨 + 左右滑动切换
+// 移动端：贴底双层导航，纵向拖动显隐，左右滑动切换分组
 
 /**
  * @typedef {object} NavGroup
@@ -89,7 +89,7 @@ function glideThumb(rail, thumb, targetEl, { instant = false } = {}) {
 
   const cs = getComputedStyle(thumb);
   const wasHidden = thumb.style.opacity === "0" || !thumb.dataset.ready;
-  const fromX = wasHidden ? toX : (parseFloat(cs.left) || toX);
+  const fromX = wasHidden ? toX : parseFloat(cs.left);
   const fromW = wasHidden ? toW : (parseFloat(cs.width) || toW);
 
   const prevAnim = runningAnims.get(thumb);
@@ -228,6 +228,7 @@ export function initNavRail() {
   attachRailKeyboard(nav, "a[data-group]");
   attachRailKeyboard(subNav, "a[data-route]");
   attachRailKeyboard(tabbar, "a[data-group]");
+  attachRailKeyboard(mSubNav, "a[data-route]");
 
   // 滚动吸顶磨砂微缩态
   const onScroll = () => {
@@ -239,9 +240,9 @@ export function initNavRail() {
   /**
    * 更新移动端主滑轨与二级子滑轨的视觉焦点
    * @param {string | null} groupId
-   * @param {{ instant?: boolean, dir?: number, pulse?: boolean }} [opts]
+   * @param {{ instant?: boolean, dir?: number }} [opts]
    */
-  function renderMobileDockGroup(groupId, { instant = false, dir = 1, pulse = false } = {}) {
+  function renderMobileDockGroup(groupId, { instant = false, dir = 1 } = {}) {
     const activeGroup = GROUPS.find((g) => g.id === groupId) || null;
 
     /** @type {HTMLElement | null} */
@@ -250,13 +251,9 @@ export function initNavRail() {
       for (const a of tabbar.querySelectorAll("a[data-group]")) {
         const el = /** @type {HTMLElement} */ (a);
         const on = !!groupId && el.dataset.group === groupId;
-        const wasOn = el.classList.contains("on");
         el.classList.toggle("on", on);
         el.setAttribute("aria-selected", String(on));
-        if (on) {
-          activeMobile = el;
-          if (!wasOn && pulse && !instant) pulseIcon(el);
-        }
+        if (on) activeMobile = el;
       }
     }
 
@@ -265,145 +262,103 @@ export function initNavRail() {
     renderedMobileGroup = syncSubRail({
       slot: mSubSlot, collapse: mSubCollapse, rail: mSubNav, thumb: mSubThumb,
       group: activeGroup, renderedGroup: renderedMobileGroup, dir, instant,
-      itemClass: "m-sub-item", open: mobileDockOpen && !!(activeGroup && activeGroup.children.length),
+      itemClass: "m-sub-item",
     });
   }
 
-  /**
-   * 控制窄屏底部导航栏（一级 + 二级）整体呼出与隐藏（仅由用户手势或显式按钮触发）
-   * @param {boolean} open
-   */
+  // 收起时保留二级栏的高度和选中项，两行一起向下退出，避免中途改变面板高度。
   function setMobileDockOpen(open) {
     mobileDockOpen = open;
     mobileDock?.classList.toggle("is-open", open);
+    mobileDock?.toggleAttribute("inert", !open);
     mobileDock?.setAttribute("aria-hidden", String(!open));
     mSummonZone?.classList.toggle("is-hidden", open);
+    mSummonZone?.toggleAttribute("inert", open);
     mSummonBtn?.setAttribute("aria-expanded", String(open));
-    document.body.classList.toggle("m-dock-open", open);
+  }
 
-    if (open) {
-      renderMobileDockGroup(groupOf(currentRoute), { instant: true });
-    } else {
-      mSubCollapse?.classList.remove("is-open");
+  mobileCrumb?.addEventListener("click", () => setMobileDockOpen(!mobileDockOpen));
+  mPullHandle?.addEventListener("click", () => setMobileDockOpen(false));
+  mSummonBtn?.addEventListener("click", () => setMobileDockOpen(true));
+
+  function switchGroup(dx) {
+    const current = groupOf(currentRoute) || "home";
+    const index = GROUPS.findIndex(g => g.id === current);
+    const next = GROUPS[index + (dx < 0 ? 1 : -1)];
+    if (!next) return;
+    const route = lastChild.get(next.id) || next.defaultRoute;
+    location.hash = ROUTE_META[route].href;
+  }
+
+  if (mobileDock && mSummonZone) {
+    const parts = [mobileDock, mSummonZone];
+    /** @param {HTMLElement} surface */
+    function attachSwipe(surface) {
+      const opening = surface === mSummonZone;
+      /** @type {{id:number, x:number, y:number, height:number, reveal:number, vertical:boolean} | null} */
+      let start = null;
+      let suppressUntil = 0;
+
+      surface.addEventListener("dragstart", e => e.preventDefault());
+      surface.addEventListener("pointerdown", e => {
+        if (!e.isPrimary || e.button !== 0 || !(e.target instanceof Element)) return;
+        // 在原始链接上捕获，普通点按仍由链接处理，手指离开面板后也能跟踪。
+        const rect = mobileDock.getBoundingClientRect();
+        if (!rect.height) return;
+        e.target.setPointerCapture(e.pointerId);
+        start = {
+          id: e.pointerId, x: e.clientX, y: e.clientY, height: rect.height,
+          reveal: (window.innerHeight - rect.top) / rect.height, vertical: false,
+        };
+        suppressUntil = 0;
+      });
+
+      surface.addEventListener("pointermove", e => {
+        if (!start || e.pointerId !== start.id) return;
+        const dy = e.clientY - start.y;
+        if (!start.vertical) {
+          if (Math.abs(dy) < 5 || Math.abs(dy) <= Math.abs(e.clientX - start.x) * 1.15) return;
+          start.vertical = true;
+        }
+        if (reducedMotion()) return;
+        const reveal = Math.max(0, Math.min(1, start.reveal - dy / start.height));
+        for (const part of parts) {
+          part.classList.add("is-dragging");
+          part.style.setProperty("--reveal", String(reveal));
+        }
+      });
+
+      /** @param {PointerEvent} e */
+      function finish(e) {
+        if (!start || e.pointerId !== start.id) return;
+        const dx = e.clientX - start.x;
+        const dy = e.clientY - start.y;
+        const vertical = start.vertical || Math.abs(dy) > Math.max(5, Math.abs(dx) * 1.15);
+        start = null;
+        for (const part of parts) {
+          part.classList.remove("is-dragging");
+          part.style.removeProperty("--reveal");
+        }
+        if (e.type !== "pointerup") return;
+        if (vertical) {
+          if (opening ? dy <= -18 : dy >= 22) setMobileDockOpen(opening);
+        } else if (!opening && Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          switchGroup(dx);
+        } else return;
+        suppressUntil = performance.now() + 360;
+      }
+      surface.addEventListener("pointerup", finish);
+      surface.addEventListener("pointercancel", finish);
+      surface.addEventListener("lostpointercapture", finish);
+      surface.addEventListener("click", e => {
+        if (e.detail && performance.now() < suppressUntil) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, true);
     }
-  }
-
-  // 底部呼出条：上滑呼出 + 点击呼出
-  if (mSummonZone) {
-    /** @type {number | null} */
-    let sx = null;
-    /** @type {number | null} */
-    let sy = null;
-    let swipedUp = false;
-    let suppressSummonClickUntil = 0;
-
-    mSummonZone.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 && e.pointerType === "mouse") return;
-      sx = e.clientX;
-      sy = e.clientY;
-      swipedUp = false;
-    });
-    mSummonZone.addEventListener("pointermove", (e) => {
-      if (sx == null || sy == null || swipedUp) return;
-      const dx = e.clientX - sx;
-      const dy = e.clientY - sy;
-      if (dy <= -18 && Math.abs(dy) > Math.abs(dx)) {
-        swipedUp = true;
-        suppressSummonClickUntil = performance.now() + 360;
-        setMobileDockOpen(true);
-      }
-    });
-    const endSummon = () => { sx = null; sy = null; swipedUp = false; };
-    mSummonZone.addEventListener("pointerup", endSummon);
-    mSummonZone.addEventListener("pointercancel", endSummon);
-
-    mSummonBtn?.addEventListener("click", (e) => {
-      if (performance.now() < suppressSummonClickUntil) {
-        suppressSummonClickUntil = 0;
-        e.preventDefault();
-        return;
-      }
-      setMobileDockOpen(true);
-    });
-  }
-
-  // 顶栏当前页胶囊点击也可手动切换呼出/收起导航栏
-  mobileCrumb?.addEventListener("click", () => {
-    setMobileDockOpen(!mobileDockOpen);
-  });
-
-  // 呼出态顶部「下滑收起」按钮
-  mPullHandle?.addEventListener("click", () => {
-    setMobileDockOpen(false);
-  });
-
-  // 呼出态底部导航栏手势：下滑收起、左右滑切换分组（选页不会自动收起，完全由操作者决定）
-  if (mobileDock && tabbar) {
-    /** @type {number | null} */
-    let startX = null;
-    /** @type {number | null} */
-    let startY = null;
-    let gestureHandled = false;
-    let suppressClickUntil = 0;
-
-    const armSuppressClick = () => { suppressClickUntil = performance.now() + 360; };
-    const resetGesture = () => {
-      startX = null;
-      startY = null;
-      gestureHandled = false;
-    };
-
-    mobileDock.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 && e.pointerType === "mouse") return;
-      startX = e.clientX;
-      startY = e.clientY;
-      gestureHandled = false;
-    });
-
-    mobileDock.addEventListener("pointermove", (e) => {
-      if (startX == null || startY == null || gestureHandled) return;
-      const dx = e.clientX - startX;
-      const dy = e.clientY - startY;
-      // 垂直下滑超过 22px 手动收起整个底部导航栏
-      if (dy >= 22 && Math.abs(dy) > Math.abs(dx) * 1.15) {
-        gestureHandled = true;
-        armSuppressClick();
-        setMobileDockOpen(false);
-      }
-    });
-
-    mobileDock.addEventListener("pointerup", (e) => {
-      if (startX == null || startY == null) return;
-      const dx = e.clientX - startX;
-      const dy = e.clientY - startY;
-      const handled = gestureHandled;
-      resetGesture();
-      if (handled) return;
-
-      // 水平滑动直接切换相邻分组（保持导航栏开启状态）
-      if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-        armSuppressClick();
-        const curG = groupOf(currentRoute) || "home";
-        const idx = GROUPS.findIndex((g) => g.id === curG);
-        const dir = dx < 0 ? 1 : -1;
-        const nextIdx = Math.max(0, Math.min(GROUPS.length - 1, idx + dir));
-        if (nextIdx === idx) return;
-        const targetGroup = GROUPS[nextIdx];
-        const targetRoute = lastChild.get(targetGroup.id) || targetGroup.defaultRoute;
-        const meta = ROUTE_META[targetRoute];
-        if (meta) location.hash = meta.href;
-      }
-    });
-
-    mobileDock.addEventListener("pointercancel", resetGesture);
-
-    mobileDock.addEventListener("click", (e) => {
-      if (performance.now() < suppressClickUntil) {
-        suppressClickUntil = 0;
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    }, true);
+    attachSwipe(mobileDock);
+    attachSwipe(mSummonZone);
   }
 
   // 初始化窄屏导航栏显隐状态
@@ -421,13 +376,13 @@ export function initNavRail() {
    *   dir: number,
    *   instant: boolean,
    *   itemClass: string,
-   *   open?: boolean,
    * }} cfg
    */
-  function syncSubRail({ slot, collapse, rail, thumb, group, renderedGroup, dir, instant, itemClass, open = true }) {
+  function syncSubRail({ slot, collapse, rail, thumb, group, renderedGroup, dir, instant, itemClass }) {
     if (!slot || !collapse || !rail || !thumb) return renderedGroup;
     const hasChildren = !!(group && group.children.length);
     const wasOpen = collapse.classList.contains("is-open");
+    collapse.toggleAttribute("inert", !hasChildren);
 
     if (!hasChildren) {
       collapse.classList.remove("is-open");
@@ -448,7 +403,7 @@ export function initNavRail() {
         a.textContent = meta.label;
         slot.append(a);
       }
-      if (!instant && !reducedMotion() && wasOpen && open) {
+      if (!instant && !reducedMotion() && wasOpen) {
         slot.classList.remove("enter-left", "enter-right");
         void slot.offsetWidth;
         slot.classList.add(dir >= 0 ? "enter-right" : "enter-left");
@@ -465,12 +420,10 @@ export function initNavRail() {
       if (on) activeSub = el;
     }
 
-    collapse.classList.toggle("is-open", open);
-    if (open) {
-      requestAnimationFrame(() => {
-        glideThumb(rail, thumb, activeSub, { instant: instant || !wasOpen || groupChanged });
-      });
-    }
+    collapse.classList.add("is-open");
+    requestAnimationFrame(() => {
+      glideThumb(rail, thumb, activeSub, { instant: instant || !wasOpen || groupChanged });
+    });
     return group.id;
   }
 
@@ -539,11 +492,11 @@ export function initNavRail() {
 
     renderedDesktopGroup = syncSubRail({
       slot: subSlot, collapse: subCollapse, rail: subNav, thumb: subThumb,
-      group: activeGroup, renderedGroup: renderedDesktopGroup, dir, instant, itemClass: "sub-item", open: true,
+      group: activeGroup, renderedGroup: renderedDesktopGroup, dir, instant, itemClass: "sub-item",
     });
 
     // 窄屏：选定页面不改变当前显隐状态，保持操作者手动控制；仅同步激活态与滑块动效
-    renderMobileDockGroup(nextGroupId, { instant: instant || !mobileDockOpen, dir, pulse: routeChanged });
+    renderMobileDockGroup(nextGroupId, { instant: instant || !mobileDockOpen, dir });
   }
 
   /** 窗口缩放、字体加载完成、或待复习徽标显隐后立即重对齐滑块 */
