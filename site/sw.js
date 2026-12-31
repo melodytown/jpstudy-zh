@@ -3,23 +3,31 @@
 // 只在 https（托管环境）注册，见 index.html；localhost 开发与桌面版 127.0.0.1 不装 SW。
 //
 // 策略：
-//   壳（HTML/JS/CSS/图标/manifest）  stale-while-revalidate —— 离线可用，联网时静默更新
-//   data/*.json（含 data/units/）    network-first          —— 内容更新立即生效，离线回退缓存
+//   Pages 带内容指纹的 JS/CSS、基础表   cache-first —— 文件变化时 URL 一起更新
+//   HTML、未带版本的数据（含单课）       network-first —— 离线回退缓存
+//   其余脚本、样式、图标和 manifest      stale-while-revalidate
 //   media/*（音频）                  cache-first            —— 文件名按句唯一，缓存后不再请求
 //   Google Fonts                     stale-while-revalidate —— 离线自动回退系统字体（站点本来就有兜底）
 //
 // 注意：不缓存 site/data 之外的任何动态内容；学习进度在 IndexedDB，与 SW 无关。
-const SHELL = "jpstudy-shell-v37";
+// 发布脚本注入带指纹的文件清单，直接运行源码时沿用下面的清单。
+const RELEASE = null;
+const SHELL = "jpstudy-shell-v38" + (RELEASE?.version ?? "");
 const DATA = "jpstudy-data-v8";
 const MEDIA = "jpstudy-media-v1";
 const FONTS = "jpstudy-fonts-v1";
 const CURRENT = [SHELL, DATA, MEDIA, FONTS];
 
-const SHELL_FILES = [
+const COMMON_FILES = [
   "./", // manifest 的 start_url，与 index.html 是两个不同的缓存键
   "index.html",
   "about.html",
   "manifest.json",
+  "assets/icon-180.png",
+  "assets/icon-192.png",
+  "assets/icon-512.png",
+];
+const SHELL_FILES = [
   "assets/app.css",
   "assets/app.js",
   "assets/chinese.js",
@@ -82,6 +90,7 @@ const SHELL_FILES = [
   "assets/domain/dictionary.js",
   "assets/domain/exercise.js",
   "assets/domain/search.js",
+  "assets/domain/scenes.js",
   "assets/domain/progress.js",
   "assets/domain/review/cards.js",
   "assets/domain/review/queue.js",
@@ -91,6 +100,7 @@ const SHELL_FILES = [
   "assets/storage/backup.js",
   "assets/storage/database.js",
   "assets/storage/preferences.js",
+  "assets/storage/snapshot.js",
   "assets/lib.js",
   "assets/srs.js",
   "assets/pronounce.js",
@@ -110,9 +120,6 @@ const SHELL_FILES = [
   "assets/settings.js",
   "assets/unit.js",
   "assets/units.js",
-  "assets/icon-180.png",
-  "assets/icon-192.png",
-  "assets/icon-512.png",
   "vendor/ts-fsrs.js",
 ];
 const DATA_FILES = [
@@ -127,14 +134,28 @@ const DATA_FILES = [
   "data/tts-audio.json",
 ];
 
-// 安装和断网回退使用同一个缓存。单个资源失败仍保留其他成功的资源。
+// 保留完整离线清单，限制安装时的并发，避免和正在打开的课程抢带宽。
 async function precache(name, files) {
   const cache = await caches.open(name);
-  await Promise.allSettled(files.map((f) => cache.add(new Request(f, { cache: "reload" }))));
+  const queue = files.values();
+  async function download() {
+    for (const file of queue) {
+      try {
+        const request = new Request(file, { priority: "low" });
+        if (file.includes("?v=")) await versionedData(request, cache);
+        else if (file.startsWith("assets/build/")) await cache.add(request);
+        else await cache.add(new Request(request, { cache: "reload" }));
+      } catch { /* 单个资源失败不影响其他文件 */ }
+    }
+  }
+  await Promise.all(Array.from({ length: name === DATA ? 1 : 2 }, download));
 }
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(Promise.all([precache(SHELL, SHELL_FILES), precache(DATA, DATA_FILES)]));
+  e.waitUntil(Promise.all([
+    precache(SHELL, COMMON_FILES.concat(RELEASE?.assets ?? SHELL_FILES)),
+    precache(DATA, RELEASE?.data ?? DATA_FILES),
+  ]));
 });
 
 self.addEventListener("activate", (e) => {
@@ -167,6 +188,21 @@ async function networkFirst(request, cacheName) {
   }
 }
 
+// 每张表只占一个缓存键。Response.url 保留下载时的指纹，旧版只在断网时回退。
+async function versionedData(request, cache) {
+  const key = new URL(request.url);
+  key.search = "";
+  const hit = await cache.match(key);
+  if (hit?.url === request.url) return hit;
+  try {
+    const res = await fetch(request);
+    if (res.ok) await cache.put(key, res.clone()).catch(() => {});
+    return res;
+  } catch {
+    return hit || Response.error();
+  }
+}
+
 async function cacheFirst(request, cacheName) {
   const cache = await caches.open(cacheName);
   const hit = await cache.match(request, { ignoreSearch: true });
@@ -189,7 +225,11 @@ self.addEventListener("fetch", (e) => {
   }
 
   if (sameOrigin && url.pathname.includes("/data/")) {
-    e.respondWith(networkFirst(req, DATA));
+    e.respondWith(url.searchParams.has("v")
+      ? caches.open(DATA).then(cache => versionedData(req, cache))
+      : networkFirst(req, DATA));
+  } else if (sameOrigin && url.pathname.includes("/assets/build/")) {
+    e.respondWith(cacheFirst(req, SHELL));
   } else if (sameOrigin && url.pathname.includes("/media/")) {
     e.respondWith(cacheFirst(req, MEDIA));
   } else if (sameOrigin && (url.pathname.includes("/assets/") || url.pathname.includes("/vendor/") || url.pathname.endsWith("/manifest.json"))) {

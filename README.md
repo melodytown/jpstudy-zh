@@ -168,11 +168,15 @@ desktop/            Windows 桌面壳（本地 HTTP + WebView2）与 Inno Setup 
 ```bash
 npm run test:modules    # 检查模块边界、离线清单（sw.js）与学习/剧情规则
 npm run test:pipeline   # 用小型样本验证排课、出题、翻译覆盖与发布回滚
-npm ci                  # 安装开发期 TypeScript 类型检查依赖（站点运行无需安装）
+npm ci                  # 安装类型检查和在线版打包依赖（本地运行无需安装）
 npm run typecheck       # 基于 jsconfig.json 检查 site/assets/ 的 JS 与 JSDoc 类型
 npm run serve           # 启动本地无缓存开发服务（默认 8080 端口）
 npm run test:stability  # 端到端浏览器稳定性回归（需另开终端及 Playwright/Chromium）
+npm run build:pages     # 由 site/ 生成 dist/，仅发布在线版时需要
+npm run test:pages      # 检查打包版离线使用、进度和手机冷启动（需 Playwright/Chromium）
 ```
+
+手机性能测试使用临时浏览器和本地 gzip 服务，模拟 390 × 844 屏幕、150 毫秒延迟、1.6 Mbps 下行和 4 倍 CPU 降速。每页冷启动三次，从导航开始计到首页学习卡片或课文底部导航进入 DOM 后的下一帧。测速时屏蔽外部字体，另有独立用例验证字体请求阻塞时仍能学习。可用 `node scripts/test-pages.mjs <旧版静态站点目录> 3` 对照测试。
 
 ### 重建课程数据与桌面打包
 

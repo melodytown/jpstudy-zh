@@ -9,11 +9,7 @@ import { CHECKIN_PREFIX } from "../domain/checkin.js";
 import { progressKey, taskKey } from "../domain/progress.js";
 import { PASS_SCORE } from "../domain/exercise.js";
 
-export async function exportProgress() {
-  const [cards, units] = await idbTransaction(["cards", "units"], "readonly",
-    (tx) => Promise.all([tx.all("cards"), tx.all("units")]));
-  return JSON.stringify({ version: 2, exportedAt: new Date().toISOString(), units, cards }, null, 1);
-}
+export { exportProgress, clearProgress } from "./snapshot.js";
 
 // v2 保留旧版记录，仍然只包含 cards 和 units。整份备份验证完成后才开启写事务。
 function validTime(value) {
@@ -83,12 +79,4 @@ export async function importProgress(text) {
     for (const row of data.units) tx.put("units", row);
   });
   return data.cards.length;
-}
-
-export async function clearProgress() {
-  /** @type {import("./database.js").StoreName[]} */
-  const stores = ["cards", "units", "logs"];
-  await idbTransaction(stores, "readwrite", (tx) => {
-    for (const store of stores) tx.clear(store);
-  });
 }

@@ -5,7 +5,7 @@ import { el, toast } from "./core/dom.js";
 import { speak, japaneseVoice, jaVoices, voicesReady, voicesGaveUp, onVoicesReady, TTS_HINT } from "./services/tts.js";
 import { cardSummary } from "./domain/review/cards.js";
 import { completedUnits } from "./domain/progress.js";
-import { clearProgress } from "./storage/backup.js";
+import { clearProgress } from "./storage/snapshot.js";
 import { backupButtons, reloadAfterSave } from "./components/progress-backup.js";
 
 /** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */

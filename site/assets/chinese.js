@@ -129,7 +129,7 @@ function localizeGrammar(g) {
 export function localizeData(url, data) {
   if (url.endsWith("/grammar.json")) {
     data.forEach(localizeGrammar);
-  } else if (url.endsWith("/index.json")) {
+  } else if (url.endsWith("/index.json") || url.endsWith("/catalog.json")) {
     for (const u of data) {
       if (u.g) u.g = u.g.map(grammarTitle);
       if (u.reviewPattern) u.reviewPattern = grammarTitle(u.reviewPattern);

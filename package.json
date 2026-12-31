@@ -13,6 +13,7 @@
     "06": "node scripts/06-lint.mjs",
     "07": "node scripts/07-media.mjs",
     "build:data": "node scripts/01-words.mjs && node scripts/02-enrich.mjs && node scripts/03-conjugate.mjs && node scripts/04-difficulty.mjs && node scripts/04b-corpus.mjs && node scripts/05-curriculum.mjs",
+    "build:pages": "node scripts/build-pages.mjs",
     "lint": "node scripts/06-lint.mjs",
     "media": "node scripts/07-media.mjs",
     "s0": "npm run build:data && npm run lint && npm run media",
@@ -27,6 +28,7 @@
     "test:stability": "node scripts/test-stability.mjs",
     "test:pipeline": "node scripts/test-pipeline.mjs",
     "test:modules": "node scripts/test-modules.mjs",
+    "test:pages": "node scripts/test-pages.mjs",
     "typecheck": "tsc --project jsconfig.json",
     "08": "node scripts/08-site.mjs",
     "data:site": "node scripts/08-site.mjs",
@@ -39,6 +41,7 @@
     "release:pull": "bash desktop/pull-release.sh"
   },
   "devDependencies": {
+    "esbuild": "0.25.12",
     "typescript": "5.9.3"
   }
 }

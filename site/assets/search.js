@@ -3,7 +3,7 @@ import { lessonTitle } from "./domain/curriculum.js";
 // 版式 1:1 对齐参考站 search 页（.search-row 体系）
 
 import { el } from "./core/dom.js";
-import { getJSON } from "./core/resources.js";
+import { getCatalog, getJSON } from "./core/resources.js";
 import { wordButton } from "./components/audio-button.js";
 import { searchIndex } from "./domain/search.js";
 
@@ -15,7 +15,7 @@ export async function render(view, { signal } = {}) {
   const [wordsLite, grammar, index] = await Promise.all([
     getJSON("data/words-lite.json"),
     getJSON("data/grammar.json"),
-    getJSON("data/index.json"),
+    getCatalog(),
   ]);
 
   if (signal?.aborted) return;

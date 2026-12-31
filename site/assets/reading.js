@@ -3,7 +3,7 @@ import { lessonTitle } from "./domain/curriculum.js";
 // 版式 1:1 对齐参考站 reading 页交互
 
 import { el } from "./core/dom.js";
-import { getJSON } from "./core/resources.js";
+import { getCatalog, getJSON } from "./core/resources.js";
 import { wordButton, slowButton, audioBtn } from "./components/audio-button.js";
 import { wordIndex } from "./domain/dictionary.js";
 import { ensureTtsAudio, audioForText } from "./services/audio.js";
@@ -21,7 +21,7 @@ export async function render(view, { signal, id } = {}) {
 }
 
 async function showLibrary(view, signal, chapterId) {
-  const catalog = await getJSON("data/index.json");
+  const catalog = await getCatalog();
   const index = catalog.filter(u => u.sc > 0 && (!chapterId || u.chapterId === chapterId));
   if (signal?.aborted) return;
   view.textContent = ""; // 读本内“回阅读库”是视图内重渲染，必须先清干净

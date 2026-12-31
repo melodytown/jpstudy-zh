@@ -5,7 +5,7 @@ import { preferences } from "./storage/preferences.js";
 // 版式 1:1 对齐参考站 lesson 页：面包屑 → 黄导语 → 词汇表(四列) → 精读(对话式) →
 // 语法框 → 提示框 → 生活任务卡 → 练习(7 题型引擎, ≥70% 达标) → 底部导航
 import { el, toast } from "./core/dom.js";
-import { getJSON } from "./core/resources.js";
+import { getCatalog, getJSON } from "./core/resources.js";
 import { rubySpan, furiganaToRuby } from "./components/ruby.js";
 import { slowButton, audioBtn } from "./components/audio-button.js";
 import { ensureTtsAudio, audioForText, playAudio, playAudioSequence, playText } from "./services/audio.js";
@@ -14,20 +14,22 @@ import { progressForUnit, ensureUnitCards, saveScore, markTask } from "./domain/
 import { PASS_SCORE } from "./domain/exercise.js";
 import { runExercises } from "./exercises.js";
 import { posLabel } from "./chinese.js";
-import { shops } from "./domain/market.js";
-import { marketScene } from "./components/market.js";
-import { stops as railStops } from "./domain/rail.js";
-import { town } from "./domain/aoba.js";
-import { exhibit } from "./domain/exhibit.js";
-import { tea } from "./domain/tea.js";
-import { radio } from "./domain/radio.js";
-import { detour } from "./domain/detour.js";
-import { north } from "./domain/north.js";
-import { coastStops } from "./domain/coast.js";
-import { coastScene } from "./components/coast.js";
-import { railScene } from "./components/rail.js";
-import { mioScene } from "./components/mio.js";
+import { sceneFor } from "./domain/scenes.js";
 import { kanaGrid } from "./kana.js";
+
+async function loadScene(kind, id, signal) {
+  switch (kind) {
+    case "mio": return (await import("./components/mio.js")).mioScene(id, signal);
+    case "market": return (await import("./components/market.js")).marketScene(id, signal);
+    case "rail": return (await import("./components/rail.js")).railScene(id, signal);
+    case "coast": return (await import("./components/coast.js")).coastScene(id, signal);
+    case "aoba": return (await import("./components/aoba-lesson.js")).aobaScene(id, signal);
+    case "north": return (await import("./components/north-lesson.js")).northScene(id, signal);
+    case "exhibit": return (await import("./components/exhibit-lesson.js")).exhibitScene(id, signal);
+    case "radio": return (await import("./components/radio-lesson.js")).radioScene(id, signal);
+    default: return null;
+  }
+}
 
 // 朗读列：词/例句 双轨播放——有录音放录音，没录音退回系统语音。
 const ICO_WORD = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
@@ -286,9 +288,9 @@ function dialogueBox(lines, roles = false, speakers = null) {
   return dialog;
 }
 
-function starterLesson(view, unit, chapter, st, signal) {
+function starterLesson(view, unit, chapter, st, signal, kind) {
   const lesson = unit.lesson;
-  if (lesson.signs && !Object.hasOwn(shops, unit.id) && !Object.hasOwn(railStops, unit.id) && !Object.hasOwn(coastStops, unit.id) && (!Object.hasOwn(town, unit.id) || Object.hasOwn(radio, unit.id) || Object.hasOwn(tea, unit.id))) view.append(signBoard(lesson));
+  if (lesson.signs && (!kind || kind === "mio" || kind === "radio")) view.append(signBoard(lesson));
   view.append(secTitle(1, "情境对话", "会話"), dialogueBox(unit.sentences.slice(0, lesson.turns), true, lesson.roles),
     secTitle(2, "从对话学表达", "表現"),
     el("div", { class: "card grammar-box" }, el("p", {}, lesson.tip),
@@ -442,19 +444,14 @@ function appendTask(view, unit, chapter, st, signal) {
 
 /** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
 export async function render(view, { id = "u001", signal, updateDue, summary } = {}) {
+  const kind = sceneFor(id);
+  const lesson = getJSON(`data/units/${id}.json`);
   const [unit, index, st, { stages }, scene] = await Promise.all([
-    getJSON(`data/units/${id}.json`),
-    getJSON("data/index.json"),
-    progressForUnit(id, summary),
+    lesson,
+    getCatalog(),
+    progressForUnit(id, summary, lesson),
     getJSON("data/curriculum-stages.json"),
-    Object.hasOwn(shops, id) ? marketScene(id, signal)
-      : Object.hasOwn(railStops, id) ? railScene(id, signal)
-      : Object.hasOwn(coastStops, id) ? coastScene(id, signal)
-      : Object.hasOwn(exhibit, id) ? import("./components/exhibit-lesson.js").then(m => m.exhibitScene(id, signal))
-      : (Object.hasOwn(radio, id) || Object.hasOwn(tea, id)) ? import("./components/radio-lesson.js").then(m => m.radioScene(id, signal))
-      : (Object.hasOwn(north, id) || Object.hasOwn(detour, id)) ? import("./components/north-lesson.js").then(m => m.northScene(id, signal))
-      : Object.hasOwn(town, id) ? import("./components/aoba-lesson.js").then(m => m.aobaScene(id, signal))
-      : mioScene(id, signal),
+    loadScene(kind, id, signal),
     ensureTtsAudio(),
   ]);
   const pos = index.findIndex((u) => u.id === id);
@@ -500,7 +497,7 @@ export async function render(view, { id = "u001", signal, updateDue, summary } =
   view.append(scene ? el("details", { class: "mio-goal" },
     el("summary", {}, "本课目标 · " + unit.lesson.turns + " 句对话" + (st.inferred ? " · 推定完成" : "")), intro) : intro);
 
-  if (unit.lesson) starterLesson(view, unit, chapter, st, signal);
+  if (unit.lesson) starterLesson(view, unit, chapter, st, signal, kind);
   else regularLesson(view, unit, chapter, st, signal, index, pos);
   appendPractice(view, unit, st, { signal, updateDue });
   if (chapter.mission && chapter.unitRange[1] === id) {

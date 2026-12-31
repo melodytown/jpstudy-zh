@@ -1,6 +1,6 @@
 import { el, toast } from "../core/dom.js";
 import { dayStr } from "../core/date.js";
-import { exportProgress, importProgress } from "../storage/backup.js";
+import { exportProgress } from "../storage/snapshot.js";
 
 /** @param {AbortSignal} [signal] */
 export function backupButtons(signal, className = "") {
@@ -35,6 +35,7 @@ function restore(signal) {
     const f = input.files[0];
     if (!f) return;
     try {
+      const { importProgress } = await import("../storage/backup.js");
       const n = await importProgress(await f.text());
       if (signal?.aborted) return;
       toast(`导入 ${n} 张卡片`);

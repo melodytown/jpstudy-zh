@@ -571,6 +571,7 @@ export function initNavRail() {
   }
   window.addEventListener("resize", syncLayout, { passive: true });
   document.fonts?.ready?.then(syncLayout);
+  document.fonts?.addEventListener("loadingdone", syncLayout);
 
   return { highlight, syncLayout };
 }

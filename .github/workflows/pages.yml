@@ -1,8 +1,8 @@
 name: pages
 
 # 推到 main 就把 site/ 发布到 GitHub Pages——iPhone「添加到主屏幕」（PWA）的托管端。
-#   1) 不跑流水线、不做构建：站点是纯静态，仓库里提交的 site/ 就是完整发布物（N5 数据+音频 ~46MB）
-#   2) 只发布 site/ 目录，desktop/ 与仓库其余部分不进站点
+#   1) 不重跑课程流水线，只在发布时打包静态资源，源站仍可直接运行
+#   2) 只发布由 site/ 生成的 dist/ 目录，desktop/ 与仓库其余部分不进站点
 #   3) iOS 端使用方式见 README「手机上用」：Safari 打开 → 分享 → 添加到主屏幕
 #
 # 为什么只带 N5 音频：全量音频 ~385MB，超 GitHub Pages 的 1GB 站点软限还费流量（100GB/月）；
@@ -14,7 +14,7 @@ name: pages
 on:
   push:
     branches: ["main"]
-    paths: ["site/**", ".github/workflows/pages.yml"]
+    paths: ["site/**", "scripts/build-pages.mjs", "package*.json", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -48,11 +48,20 @@ jobs:
           test -f site/sw.js
           test -f site/manifest.json
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 打包在线版并检查课程场景
+        run: |
+          npm ci --no-audit --no-fund
+          npm run test:modules
+          npm run build:pages
+
       - uses: actions/configure-pages@v6
 
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: site
+          path: dist
 
       # deploy-pages#451（已知 bug）：upload 后立刻 deploy 会间歇报「Found 0 artifact(s)」——
       # 产物元数据可见性滞后。先轮询到可见再部署；仍失败则等 60s 重试一次部署。

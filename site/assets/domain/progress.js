@@ -1,4 +1,4 @@
-import { getJSON } from "../core/resources.js";
+import { getCatalog, getJSON } from "../core/resources.js";
 import { cardSummary } from "./review/cards.js";
 import { idbAll, idbPut, idbTransaction } from "../storage/database.js";
 import { createEmptyCard } from "./review/scheduler.js";
@@ -88,14 +88,16 @@ export async function completedUnits(summary) {
 
 // 旧版课号对应的内容已改变。只按实际复习过的 word.id 反推，空词表不能自动完成。
 export function withCoverage(record, unit, learned) {
-  const known = unit.wordIds.filter(id => learned.has(id)).length;
+  const known = learned.size ? unit.wordIds.filter(id => learned.has(id)).length : 0;
   const inferred = !record.done && known > 0 && known === unit.wordIds.length;
   return { ...record, known, inferred, done: !!record.done || inferred };
 }
 
 export async function courseSummary(summary) {
+  const current = summary ?? cardSummary();
   const [index, rows, cards] = await Promise.all([
-    getJSON("data/index.json"), idbAll("units"), summary ?? cardSummary(),
+    Promise.resolve(current).then(({ learned }) => learned.size ? getJSON("data/index.json") : getCatalog()),
+    idbAll("units"), current,
   ]);
   const prog = progressFrom(rows);
   const challenges = challengesFrom(rows);
@@ -109,14 +111,16 @@ export async function courseSummary(summary) {
 }
 
 // 详情只查询本课三条记录，与导航共用本次的卡片统计。
-export async function progressForUnit(id, summary) {
-  const [rows, index, cards] = await Promise.all([
+export async function progressForUnit(id, summary, lesson = undefined) {
+  const [rows, unit, cards] = await Promise.all([
     idbTransaction("units", "readonly", tx =>
       Promise.all([doneKey(id), progressKey(id), taskKey(id)].map(key => tx.get("units", key)))),
-    getJSON("data/index.json"), summary ?? cardSummary(),
+    lesson ? lesson.then(u => ({ wordIds: (u.words ?? []).map(w => w.id) }))
+      : getJSON("data/index.json").then(index => index.find(u => u.id === id)),
+    summary ?? cardSummary(),
   ]);
   const record = progressFrom(rows.filter(Boolean)).get(id) ?? {};
-  return withCoverage(record, index.find(u => u.id === id), cards.learned);
+  return withCoverage(record, unit, cards.learned);
 }
 
 function challengesFrom(rows) {

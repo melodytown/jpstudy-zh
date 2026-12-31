@@ -7,6 +7,22 @@ import { execFileSync } from "node:child_process";
 const site = new URL("../site/", import.meta.url);
 const source = file => readFileSync(new URL(file, site), "utf8");
 
+test("每课按需加载的场景与原始剧情表一致，普通课程无需剧情", async () => {
+  const { sceneFor } = await import("../site/assets/domain/scenes.js");
+  const expected = new Map();
+  for (const [file, key, kind = file] of [
+    ["first-act", "journey", "mio"], ["market", "shops"], ["rail", "stops"], ["coast", "coastStops"],
+    ["aoba", "town"], ["north", "north"], ["detour", "detour", "north"],
+    ["exhibit", "exhibit"], ["radio", "radio"], ["tea", "tea", "radio"],
+  ]) {
+    const data = await import("../site/assets/domain/" + file + ".js");
+    for (const id of Object.keys(data[key])) expected.set(id, kind);
+  }
+  for (const { id } of JSON.parse(source("data/index.json"))) {
+    assert.equal(sceneFor(id), expected.get(id) ?? null, id);
+  }
+});
+
 test("单独导入学习数据模块不启动页面和语音服务", () => {
   const code = `
     const calls = [];
