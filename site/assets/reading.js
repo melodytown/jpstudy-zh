@@ -139,7 +139,7 @@ function showBubble(w, x, y) {
     el("div", { class: "gl-bubble-actions" },
       wordButton(w),
       slowButton(w.r || w.w),
-      w.u ? el("a", { class: "pp-link", href: `#/unit/${w.u}` }, `去 ${w.u} 学这个词 →`) : null,
+      w.u ? el("a", { class: "pp-link", href: `#/unit/${w.u}/${w.i}` }, `去 ${w.u} 学这个词 →`) : null,
     ),
   );
   document.body.append(bubble);

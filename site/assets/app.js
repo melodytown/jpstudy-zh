@@ -14,7 +14,7 @@ const ROUTES = [
   { re: /^#\/aoba(?:\/(home|summer|outing|north|detour|exhibit|radio|tea))?$/, nav: "units", title: m => "青叶町 · " + ({ summer: "夏夜茶会", outing: "夏日远足", north: "北海道之约", detour: "临时改道", exhibit: "青叶町摄影展", radio: "青叶町电台", tea: "最后一声门响", home: "我的公寓" }[m[1]] ?? "街区地图"), load: () => import("./aoba.js"), args: m => ({ id: m[1] }) },
   { re: /^#\/$/, nav: "home", title: "日本語 · 课程", load: () => import("./home.js") },
   { re: /^#\/units(?:\/(exam|c\d{2}))?$/, nav: "units", title: "日本語 · 课程地图", load: () => import("./units.js"), args: m => ({ id: m[1] }) },
-  { re: /^#\/unit\/(u\d+)$/, nav: "units", title: (m) => `日本語 · ${m[1]}`, load: () => import("./unit.js"), args: (m) => ({ id: m[1] }) },
+  { re: /^#\/unit\/(u\d+)(?:\/([\w-]+))?$/, nav: "units", title: m => "日本語 · " + m[1], load: () => import("./unit.js"), args: m => ({ id: m[1], target: m[2] }) },
   { re: /^#\/challenge\/(c\d{2})$/, nav: "units", title: (m) => `日本語 · 御朱印挑战 ${m[1]}`, load: () => import("./challenge.js"), args: (m) => ({ id: m[1] }) },
   { re: /^#\/review$/, nav: "review", title: "日本語 · 复习", load: () => import("./review.js") },
   { re: /^#\/kana$/, nav: "kana", title: "日本語 · 五十音", load: () => import("./kana.js") },

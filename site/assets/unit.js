@@ -1,10 +1,7 @@
 import { phrasePack } from "./phrases.js";
 import { stageName, lessonTitle } from "./domain/curriculum.js";
 import { preferences } from "./storage/preferences.js";
-// 课详情（路由视图）
-// 版式 1:1 对齐参考站 lesson 页：面包屑 → 黄导语 → 词汇表(四列) → 精读(对话式) →
-// 语法框 → 提示框 → 生活任务卡 → 练习(7 题型引擎, ≥70% 达标) → 底部导航
-import { el, toast } from "./core/dom.js";
+import { el, toast, focusWord } from "./core/dom.js";
 import { getCatalog, getJSON } from "./core/resources.js";
 import { rubySpan, furiganaToRuby } from "./components/ruby.js";
 import { slowButton, audioBtn } from "./components/audio-button.js";
@@ -37,11 +34,11 @@ const ICO_SENT = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" st
 
 function playBtn(label, ico, { audio, text }) {
   const file = audio || audioForText(text);
-  return file
-    ? el("button", { class: "play-btn", title: `播放${label}语音`, onclick: () => playAudio(file) },
-      el("span", { class: "ico", html: ico }), label)
-    : el("button", { class: "play-btn tts", title: `${label}没有录音，用系统语音朗读`, onclick: () => speak(text) },
-      el("span", { class: "ico", html: ico }), label);
+  return el("button", {
+    class: file ? "play-btn" : "play-btn tts", html: ico,
+    title: file ? `播放${label}语音` : `${label}没有录音，用系统语音朗读`,
+    onclick: () => file ? playAudio(file) : speak(text),
+  }, label);
 }
 
 // 词性 chip：按「・」首段归类（名/代 → 名，*動 → 动，*形/連体 → 形，其余中性）
@@ -51,11 +48,44 @@ function posChip(pos) {
   return el("span", { class: `chip ${cls}`, title: posLabel(pos ?? "词") }, posLabel(head || "词"));
 }
 
-function secTitle(n, zh, de) {
-  return el("div", { class: "sec-title" },
-    el("span", { class: "n" }, String(n)),
-    el("span", {}, zh),
-    el("em", { class: "de" }, ` ${de}`));
+const sections = {
+  goals: "目标", kana: "音图", tips: "发音", dialogue: "对话", grammar: "表达",
+  hints: "提示", task: "任务", words: "词汇", reading: "精读", practice: "练习",
+};
+
+function secTitle(id, zh, ja) {
+  return el("h2", { class: "sec-title", id, tabindex: -1 }, zh, el("em", { lang: "ja" }, ja));
+}
+
+// 目录来自本课实际渲染的标题。只移动焦点，不重新进入路由或重置答题。
+function lessonNav(view, target, signal) {
+  function jump(heading) {
+    const start = heading.id === "practice" && view.querySelector("#start-practice");
+    (start || heading).focus({ preventScroll: true });
+    heading.scrollIntoView();
+  }
+
+  const nav = el("nav", { class: "lesson-nav", "aria-label": "课内导航" });
+  for (const heading of view.querySelectorAll(".sec-title")) {
+    const practice = heading.id === "practice";
+    if (practice) document.addEventListener("keydown", e => {
+      if (!e.defaultPrevented && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === "KeyP" && !e.isComposing) {
+        if (e.target instanceof Element && e.target.closest("input, textarea, [contenteditable]")) return;
+        e.preventDefault();
+        jump(heading);
+      }
+    }, { signal });
+    nav.append(el("button", {
+      "aria-keyshortcuts": practice ? "Alt+P" : null,
+      title: practice ? "跳到练习（Alt+P）" : heading.firstChild.textContent,
+      onclick: () => jump(heading),
+    }, sections[heading.id]));
+  }
+  view.querySelector(".crumb").after(nav);
+  if (!target) return;
+  const section = document.getElementById(target);
+  if (section?.classList.contains("sec-title")) return jump(section);
+  focusWord(target);
 }
 
 function appendFooter(view, prev, completeBtn, next) {
@@ -78,7 +108,7 @@ function appendPractice(view, unit, st, { signal, updateDue }) {
         el("div", {}, `共 ${unit.drills.length} 题 · ${topics}`),
         el("div", { class: "dim small" }, `≥${PASS_SCORE}% 达标${history}`)),
       el("div", { class: "spacer" }),
-      el("button", { class: "primary", onclick: () => {
+      el("button", { id: "start-practice", class: "primary", onclick: () => {
         intro.remove();
         runExercises(host, unit.drills, { signal, onFinish });
       } }, "开始练习"),
@@ -100,31 +130,10 @@ function appendPractice(view, unit, st, { signal, updateDue }) {
 }
 
 // —— u000 五十音入门课 ——
-async function renderKana(view, unit, { scene, prev, next, done, st, signal, updateDue, stage, chapter }) {
-  const kana = await getJSON("data/kana.json");
-  if (signal?.aborted) return;
-  document.title = `${unit.id} · ${unit.title}`;
-  view.textContent = "";
-
-  view.append(
-    el("div", { class: "kicker" }, stageName(stage) + " · " + chapter.title),
-    el("h1", { class: "page" }, `第 000 课 · ${unit.title}`),
-  );
-  view.append(el("div", { class: "crumb" },
-    el("a", { href: "#/units" }, "课程"), " › ",
-    el("a", { href: "#/units/" + chapter.id }, chapter.title), " › ",
-    el("span", {}, unit.id),
-    el("div", { class: "spacer" }),
-    done ? el("span", { class: "badge ok" }, "✓ 已完成") : null,
-    st.passed ? el("span", { class: "badge ok" }, `达标 ${st.best}%`) : null,
-    el("span", { class: "badge" }, "假名 104"),
-  ));
-  if (scene) view.append(scene);
-
+function renderKana(view, unit, kana, chapter, st, signal, updateDue) {
   if (unit.signs) view.append(signBoard(unit));
 
-  // —— 1. 学习目标 ——
-  view.append(secTitle(1, "学习目标", "めあて"));
+  view.append(secTitle("goals", "学习目标", "めあて"));
   view.append(el("div", { class: "card" }, unit.goals.map((g) =>
     el("div", { class: "goal-row" },
       el("div", { class: "goal-ic" }, "✓"),
@@ -133,8 +142,7 @@ async function renderKana(view, unit, { scene, prev, next, done, st, signal, upd
         el("div", { class: "dim small", style: "margin-top:2px" }, g.d)),
     ))));
 
-  // —— 2. 五十音图（分天进度） ——
-  view.append(secTitle(2, "五十音图", "五十音図"));
+  view.append(secTitle("kana", "五十音图", "五十音図"));
   const DAYS = [
     { label: "第 1 天", gyo: new Set(["あ", "か", "さ", "た"]) },
     { label: "第 2 天", gyo: new Set(["な", "は", "ま", "や", "ら", "わ"]) },
@@ -161,12 +169,10 @@ async function renderKana(view, unit, { scene, prev, next, done, st, signal, upd
   drawGrid();
   view.append(dayBox);
 
-  // —— 3. 认读练习 ——
-  view.append(secTitle(3, "认读练习", "れんどく"));
+  view.append(secTitle("practice", "认读练习", "れんどく"));
   appendPractice(view, unit, st, { signal, updateDue });
 
-  // —— 4. 发音要点 ——
-  view.append(secTitle(4, "发音要点", "はつおん"));
+  view.append(secTitle("tips", "发音要点", "はつおん"));
   view.append(el("div", { class: "card" }, unit.tips.map((t) =>
     el("div", { class: "goal-row" },
       el("div", { class: "goal-ic jp" }, t.ic),
@@ -176,21 +182,9 @@ async function renderKana(view, unit, { scene, prev, next, done, st, signal, upd
     ))));
 
   view.append(phrasePack(chapter));
-  view.append(secTitle(5, "生活任务", "チャレンジ"));
+  view.append(secTitle("task", "生活任务", "チャレンジ"));
   appendTask(view, unit, chapter, st, signal);
 
-  // —— 底部导航 ——
-  const completeBtn = el("button", { class: "ghost" }, done ? "✓ 已完成" : "完成本课");
-  if (done) completeBtn.disabled = true;
-  completeBtn.addEventListener("click", async () => {
-    const r = await ensureUnitCards(unit.id, []);
-    if (signal?.aborted) return;
-    completeBtn.disabled = true;
-    completeBtn.textContent = "✓ 已完成";
-    toast(r.existed ? "已完成" : `本课已完成${r.checkedIn ? "，今日已自动打卡" : ""}，进入下一课吧`);
-    updateDue?.();
-  });
-  appendFooter(view, prev, completeBtn, next);
 }
 
 function signBoard({ signs, caption, layout = "" }) {
@@ -209,7 +203,7 @@ function wordGroup(title, words) {
   return el("section", { class: "lesson-group" },
     el("h3", {}, title),
     el("div", { class: "lesson-words" }, words.map(w =>
-      el("button", { class: "lesson-word", title: "朗读 " + w.w,
+      el("button", { class: "lesson-word", id: "word-" + w.id, title: "朗读 " + w.w,
         onclick: () => playText(w.w, { audio: w.audio || audioForText(w.w) || audioForText(w.r) }) },
         el("b", { class: "jp" }, w.w),
         el("span", { class: "dim small" }, w.r !== w.w && !/[a-z]/i.test(w.r) ? w.r : "", "　▶"),
@@ -273,7 +267,7 @@ function dialogueBox(lines, roles = false, speakers = null) {
     const line = el("div", { class: `dline ${k % 2 ? "b" : "a"}` },
       el("span", { class: "sp" }, speakers?.[k % 2] ?? (roles ? (k % 2 ? "乙" : "甲") : String(k + 1).padStart(2, "0"))),
       el("span", { class: "line-body" },
-        el("span", { class: "jp" }, rubySpan(s.ruby, "ja")),
+        rubySpan(s.ruby, "jp ja"),
         el("span", { class: "zh" }, s.zh),
         el("span", { class: "row", style: "margin-top:4px" },
           lineAudio ? audioBtn(lineAudio) : el("button", { class: "play", title: "朗读", onclick: () => speak(s.ja) }, "🗣"),
@@ -291,21 +285,21 @@ function dialogueBox(lines, roles = false, speakers = null) {
 function starterLesson(view, unit, chapter, st, signal, kind) {
   const lesson = unit.lesson;
   if (lesson.signs && (!kind || kind === "mio" || kind === "radio")) view.append(signBoard(lesson));
-  view.append(secTitle(1, "情境对话", "会話"), dialogueBox(unit.sentences.slice(0, lesson.turns), true, lesson.roles),
-    secTitle(2, "从对话学表达", "表現"),
+  view.append(secTitle("dialogue", "情境对话", "会話"), dialogueBox(unit.sentences.slice(0, lesson.turns), true, lesson.roles),
+    secTitle("grammar", "从对话学表达", "表現"),
     el("div", { class: "card grammar-box" }, el("p", {}, lesson.tip),
       el("div", { class: "row" }, unit.grammar.map(g =>
         el("a", { class: "btn jp", href: "#/grammar/" + g.id }, g.pattern + " ↗")))),
-    secTitle(3, "本课新词", "単語"), ...starterVocabulary(unit),
+    secTitle("words", "本课新词", "単語"), ...starterVocabulary(unit),
     phrasePack({ ...chapter, scene: lesson.title, phraseCatIds: lesson.phraseCatIds }));
   if (unit.sentences.length > lesson.turns) {
     view.append(el("details", { class: "lesson-extra" },
       el("summary", {}, "跨课复习 · 已学词精读"),
       dialogueBox(unit.sentences.slice(lesson.turns))));
   }
-  view.append(secTitle(4, "生活任务", "チャレンジ"));
+  view.append(secTitle("task", "生活任务", "チャレンジ"));
   appendTask(view, unit, chapter, st, signal);
-  view.append(secTitle(5, "情境练习", "練習"));
+  view.append(secTitle("practice", "情境练习", "練習"));
 }
 
 function regularLesson(view, unit, chapter, st, signal, index, pos) {
@@ -317,7 +311,7 @@ function regularLesson(view, unit, chapter, st, signal, index, pos) {
       el("div", { class: "row" }, playBtn("朗读", ICO_SENT, { audio: null, text: f.ja }), slowButton(f.ja)),
       el("details", {}, el("summary", {}, "查看中文"), f.zh)));
   }
-  view.append(secTitle(1, "从例句学表达", "表現"));
+  view.append(secTitle("grammar", "从例句学表达", "表現"));
   const gbox = el("div", { class: "card grammar-box" });
   if (!unit.grammar.length) {
     const last = index.slice(0, pos).reverse().find(u => u.g.length);
@@ -339,7 +333,6 @@ function regularLesson(view, unit, chapter, st, signal, index, pos) {
   }
   view.append(gbox);
 
-  // —— 4. 提示框（同形异义 / 反例） ——
   const tips = [];
   for (const w of unit.words) {
     if (w.confusable) tips.push(`⚠ 「${w.w}」同形异义：日语义是「${w.confusable.ja}」，别按中文直觉理解成「${w.confusable.zh}」。`);
@@ -349,23 +342,21 @@ function regularLesson(view, unit, chapter, st, signal, index, pos) {
     if (tips.length >= 3) break;
   }
   if (tips.length) {
-    view.append(secTitle(2, "提示", "ワンポイント"));
+    view.append(secTitle("hints", "提示", "ワンポイント"));
     view.append(el("div", { class: "tip-box card" }, tips.slice(0, 3).map((t) => el("div", {}, t))));
   }
 
-  let step = tips.length ? 3 : 2;
-  view.append(secTitle(step++, "生活任务", "チャレンジ"));
+  view.append(secTitle("task", "生活任务", "チャレンジ"));
   appendTask(view, unit, chapter, st, signal);
 
   view.append(phrasePack(chapter));
-  // —— 1. 新词：四列词汇表 ——
-  view.append(secTitle(step++, "本课词汇", "たんご"));
+  view.append(secTitle("words", "本课词汇", "たんご"));
   const table = el("table", { class: "vocab-table" });
   table.append(el("tr", {},
     el("th", {}, "词"), el("th", {}, "释义"), el("th", {}, "例句"), el("th", {}, "朗读")));
   for (const w of unit.words) {
     const ex = w.ex?.[0];
-    table.append(el("tr", {},
+    table.append(el("tr", { id: "word-" + w.id },
       el("td", {},
         el("div", { class: "vw jp" }, w.w, posChip(w.pos)),
         el("div", { class: "pitch" }, [w.r, w.pitch].filter(Boolean).join(" · ")),
@@ -374,7 +365,7 @@ function regularLesson(view, unit, chapter, st, signal, index, pos) {
         ? el("div", { class: "ex-zh" }, `日语义：${w.confusable.ja}｜中文陷阱：${w.confusable.zh}`)
         : null),
       el("td", {}, ex
-        ? el("div", {}, el("span", { class: "jp" }, rubySpan(ex.ruby, "ja")),
+        ? el("div", {}, rubySpan(ex.ruby, "jp ja"),
           el("div", { class: "ex-zh" }, ex.zh))
         : el("span", { class: "ex-zh" }, "—")),
       el("td", {},
@@ -384,11 +375,10 @@ function regularLesson(view, unit, chapter, st, signal, index, pos) {
     ));
   }
   view.append(el("div", { class: "card", style: "padding:8px 12px" }, table));
-  // —— 2. 精读：对话式行（交替底色，1:1 参考站 .dialogue/.dline） ——
-  view.append(secTitle(step++, "跨课复习与精读", "ほんぶん"));
+  view.append(secTitle("reading", "跨课复习与精读", "ほんぶん"));
   view.append(dialogueBox(unit.sentences));
 
-  view.append(secTitle(step, "练习", "れんしゅう"));
+  view.append(secTitle("practice", "练习", "れんしゅう"));
 }
 
 // 任务区单独练习，原路牌和练习答案始终保持一致。
@@ -443,7 +433,7 @@ function appendTask(view, unit, chapter, st, signal) {
 }
 
 /** @param {HTMLElement} view @param {import("./core/router.js").ViewContext} [context] */
-export async function render(view, { id = "u001", signal, updateDue, summary } = {}) {
+export async function render(view, { id = "u001", target, signal, updateDue, summary } = {}) {
   const kind = sceneFor(id);
   const lesson = getJSON(`data/units/${id}.json`);
   const [unit, index, st, { stages }, scene] = await Promise.all([
@@ -463,17 +453,15 @@ export async function render(view, { id = "u001", signal, updateDue, summary } =
   const stage = stages.find(s => s.chapters.some(c => c.id === entry.chapterId));
   const chapter = stage.chapters.find(c => c.id === entry.chapterId);
 
-  // —— 000 号课：五十音入门（无词/语法，专用版式） ——
-  if (unit.kind === "kana") return renderKana(view, unit, { scene, prev, next, done, st, signal, updateDue, stage, chapter });
-
-  const title = lessonTitle(entry);
-  document.title = `${unit.id} · ${title}`;
+  const isKana = unit.kind === "kana";
+  const kana = isKana ? await getJSON("data/kana.json") : null;
+  if (signal?.aborted) return;
+  const title = isKana ? unit.title : lessonTitle(entry);
+  document.title = unit.id + " · " + title;
   view.textContent = "";
-
-  // —— 头部：kicker + 大标题 + 面包屑 ——
   view.append(
-    el("div", { class: "kicker" }, stageName(stage) + " · " + stage.ja + "　≈ " + unit.level),
-    el("h1", { class: "page" }, title),
+    el("div", { class: "kicker" }, stageName(stage) + " · " + (isKana ? chapter.title : stage.ja + "　≈ " + unit.level)),
+    el("h1", { class: "page" }, isKana ? "第 000 课 · " + title : title),
   );
   const crumb = el("div", { class: "crumb" },
     el("a", { href: "#/units" }, "课程"), " › ",
@@ -482,12 +470,43 @@ export async function render(view, { id = "u001", signal, updateDue, summary } =
     el("div", { class: "spacer" }),
     done ? el("span", { class: "badge ok" }, "✓ 已完成") : null,
     st.passed ? el("span", { class: "badge ok" }, `达标 ${st.best}%`) : null,
-    el("span", { class: "badge" }, `新词 ${unit.words.length}`),
+    el("span", { class: "badge" }, isKana ? "假名 104" : `新词 ${unit.words.length}`),
   );
   view.append(crumb);
 
   // 有互动开场时收起目标，随时可展开查看。
   if (scene) view.append(scene);
+  if (isKana) renderKana(view, unit, kana, chapter, st, signal, updateDue);
+  else {
+    appendIntro(view, unit, entry, st, scene);
+    if (unit.lesson) starterLesson(view, unit, chapter, st, signal, kind);
+    else regularLesson(view, unit, chapter, st, signal, index, pos);
+    appendPractice(view, unit, st, { signal, updateDue });
+    if (chapter.mission && chapter.unitRange[1] === unit.id) {
+      view.append(el("a", { class: "chapter-challenge mission-entry", href: "#/challenge/" + chapter.id },
+        el("span", { class: "goshuin-seal mini jp" }, chapter.stamp),
+        el("div", { class: "cc-body" }, el("b", {}, "篇末挑战 · " + chapter.mission),
+          el("div", { class: "dim small" }, "带上刚学的表达，完成 8 步现场任务 →"))));
+    }
+  }
+
+  const completeBtn = el("button", { class: "ghost" }, isKana ? (done ? "✓ 已完成" : "完成本课") :
+    done ? "已加入复习" : st.inferred ? "确认学完本课" : `完成本课，把 ${unit.words.length} 个词加入复习`);
+  completeBtn.disabled = done;
+  completeBtn.addEventListener("click", async () => {
+    const r = await ensureUnitCards(unit.id, isKana ? [] : unit.words.map(w => w.id));
+    if (signal?.aborted) return;
+    completeBtn.disabled = true;
+    completeBtn.textContent = r.added ? `已加入 ${r.added} 张卡片` : "✓ 已完成";
+    if (isKana) toast(r.existed ? "已完成" : `本课已完成${r.checkedIn ? "，今日已自动打卡" : ""}，进入下一课吧`);
+    else toast(r.added ? `已加入 ${r.added} 张卡片` : "已确认完成，保留原复习进度");
+    updateDue?.();
+  });
+  appendFooter(view, prev, completeBtn, next);
+  lessonNav(view, target, signal);
+}
+
+function appendIntro(view, unit, entry, st, scene) {
   const intro = el("div", { class: "intro" },
     unit.lesson?.goal ?? (unit.focus?.task ? "先听例句，想一想怎么开口。" + unit.focus.task : "本课练习「" + entry.scene + "」。先听下面的例句，再试着用自己的话复述。"),
     unit.lesson ? `对话 ${unit.lesson.turns} 句，学习 ${unit.grammar.length} 个表达，含拓展词共 ${unit.words.length} 词。` :
@@ -496,28 +515,4 @@ export async function render(view, { id = "u001", signal, updateDue, summary } =
       st.known ? "其中已学 " + st.known + " 词。" : "");
   view.append(scene ? el("details", { class: "mio-goal" },
     el("summary", {}, "本课目标 · " + unit.lesson.turns + " 句对话" + (st.inferred ? " · 推定完成" : "")), intro) : intro);
-
-  if (unit.lesson) starterLesson(view, unit, chapter, st, signal, kind);
-  else regularLesson(view, unit, chapter, st, signal, index, pos);
-  appendPractice(view, unit, st, { signal, updateDue });
-  if (chapter.mission && chapter.unitRange[1] === id) {
-    view.append(el("a", { class: "chapter-challenge mission-entry", href: "#/challenge/" + chapter.id },
-      el("span", { class: "goshuin-seal mini jp" }, chapter.stamp),
-      el("div", { class: "cc-body" }, el("b", {}, "篇末挑战 · " + chapter.mission),
-        el("div", { class: "dim small" }, "带上刚学的表达，完成 8 步现场任务 →"))));
-  }
-
-  // —— 底部导航 ——
-  const completeBtn = el("button", { class: "ghost" },
-    done ? "已加入复习" : st.inferred ? "确认学完本课" : `完成本课，把 ${unit.words.length} 个词加入复习`);
-  if (done) completeBtn.disabled = true;
-  completeBtn.addEventListener("click", async () => {
-    const r = await ensureUnitCards(unit.id, unit.words.map((w) => w.id));
-    if (signal?.aborted) return;
-    completeBtn.disabled = true;
-    completeBtn.textContent = r.existed || !r.added ? "✓ 已完成" : `已加入 ${r.added} 张卡片`;
-    toast(r.added ? `已加入 ${r.added} 张卡片` : "已确认完成，保留原复习进度");
-    updateDue?.();
-  });
-  appendFooter(view, prev, completeBtn, next);
 }

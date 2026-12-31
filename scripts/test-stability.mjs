@@ -25,6 +25,59 @@ function scenario(name, run) {
   });
 }
 
+scenario("铁路剧情不覆盖桌面主导航，主按钮使用深色字", async page => {
+  await page.route("https://**/*", r => r.abort());
+  await page.goto("/#/unit/u032");
+  await page.locator(".rail-head .rail-track").waitFor();
+  const style = selector => page.locator(selector).evaluate(el => {
+    const s = getComputedStyle(el);
+    return [s.backgroundColor, s.backgroundImage, s.color];
+  });
+  assert.deepEqual((await style("#nav")).slice(0, 2), ["rgb(21, 27, 49)", "none"]);
+  assert.match((await style(".rail-head .rail-track"))[1], /linear-gradient/);
+  assert.equal((await style("#start-practice"))[2], "rgb(21, 27, 49)");
+});
+
+scenario("精确词条可从检索直达词汇表，拓展词会自动展开", async page => {
+  await page.route("https://**/*", r => r.abort());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/search");
+  const input = page.locator(".search-box");
+  await input.fill("子");
+  await page.locator(".search-row").first().locator('a[href^="#/unit/u046/"]').waitFor();
+  await input.fill("乗せる");
+  await page.locator('.search-row a[href^="#/unit/u136/"]').click();
+  await page.locator(".vocab-table tr:focus").waitFor();
+  assert.match(await page.locator("tr:focus").innerText(), /乗せる/);
+  assert.ok(await page.locator("tr:focus").evaluate(row => {
+    const box = row.getBoundingClientRect();
+    return box.top > 70 && box.bottom < innerHeight - 140;
+  }));
+  await page.goto("/#/unit/u002/400c07d0d8");
+  await page.locator(".lesson-extra[open] .lesson-word:focus").waitFor();
+  assert.match(await page.locator(".lesson-word:focus").innerText(), /色/);
+});
+
+scenario("课内跳转不重开练习、不自动完成，快捷键随页面退出", async page => {
+  await page.route("https://**/*", r => r.abort());
+  await page.goto("/#/unit/u136");
+  await page.locator(".lesson-nav").waitFor();
+  await page.keyboard.press("Alt+p");
+  await page.locator("#start-practice:focus").click();
+  const first = await page.locator(".ex-card").elementHandle();
+  await page.locator(".lesson-nav").getByText("词汇").click();
+  await page.locator("#words:focus").waitFor();
+  await page.locator(".lesson-nav").getByText("练习").click();
+  assert.ok(await first.evaluate(node => node.isConnected));
+  assert.ok(await page.locator(".foot-nav button").isEnabled());
+  await page.goto("/#/unit/u000/practice");
+  await page.locator("#start-practice:focus").waitFor();
+  await page.goto("/#/search");
+  await page.locator(".search-box").focus();
+  await page.keyboard.press("Alt+p");
+  assert.equal(await page.locator(".search-box:focus").count(), 1);
+});
+
 scenario("语法标题的括号说明在手册、课程索引和课文中均为简体中文", async (page) => {
   const titles = await page.evaluate(async () => {
     const { getJSON } = await import("/assets/core/resources.js");

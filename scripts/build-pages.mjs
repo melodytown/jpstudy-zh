@@ -48,12 +48,24 @@ for (const { entryPoint } of Object.values(outputs)) {
 const data = {};
 for (const name of readdirSync("site/data").filter(name => name.endsWith(".json"))) {
   const file = "data/" + name;
-  data[file] = file + "?v=" + hash(read(file));
+  let body = read(file);
+  if (name === "words-lite.json" || name === "tts-audio.json" || name === "phrases.json") {
+    // 把长度差异大的中文释义放在行尾，便于压缩相邻的词形、读音和音频名。
+    // 仅优化发布副本，词条顺序、字段和值都必须保留。
+    const original = JSON.parse(body);
+    body = JSON.stringify(name === "words-lite.json"
+      ? original.map(({ z, ...word }) => ({ ...word, z }))
+      : original);
+    assert.deepEqual(JSON.parse(body), original);
+    writeFileSync("dist/" + file, body);
+  }
+  data[file] = file + "?v=" + hash(body);
 }
-const catalog = JSON.parse(read("data/index.json")).map(({ wordIds, ...unit }) => {
-  const { words = [] } = JSON.parse(read(`data/units/${unit.id}.json`));
-  assert.deepEqual(words.map(w => w.id), wordIds, unit.id + " 的新词与索引不一致");
-  return unit;
+// 把课号和计数字段集中在每行开头，保持目录的压缩体积。
+const catalog = JSON.parse(read("data/index.json")).map(({ wordIds, id, n, wc, sc, ...unit }) => {
+  const { words = [] } = JSON.parse(read(`data/units/${id}.json`));
+  assert.deepEqual(words.map(w => w.id), wordIds, id + " 的新词与索引不一致");
+  return { id, n, wc, sc, ...unit };
 });
 const compact = JSON.stringify(catalog);
 writeFileSync("dist/data/catalog.json", compact);

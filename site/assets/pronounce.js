@@ -2,7 +2,7 @@
 // 参考站 pronounce-popup 的交互模式（长按 500ms / contextmenu、按点取词），日语版查表代替音节切分
 
 // 只在这些区域取词（正文类），按钮/输入框等 UI 不劫持
-import { el } from "./core/dom.js";
+import { el, focusWord } from "./core/dom.js";
 import { wordIndex } from "./domain/dictionary.js";
 import { wordButton, slowButton } from "./components/audio-button.js";
 const SCOPE = "#main";
@@ -49,7 +49,13 @@ function showPop(entry, x, y) {
     el("div", { class: "row", style: "margin-top:10px" },
       wordButton(entry),
       slowButton(entry.r || entry.w),
-      entry.u ? el("a", { class: "pp-link", href: `#/unit/${entry.u}` }, `去 ${entry.u} 学 →`) : null,
+      entry.u ? el("a", { class: "pp-link", href: `#/unit/${entry.u}/${entry.i}`,
+        onclick: e => {
+          if (!e.ctrlKey && !e.metaKey && !e.shiftKey && focusWord(entry.i)) {
+            e.preventDefault();
+            close();
+          }
+        } }, `去 ${entry.u} 学 →`) : null,
     ),
   );
   document.body.append(bubble);

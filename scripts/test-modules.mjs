@@ -105,6 +105,19 @@ test("检索只对原数据归一化一次，保留顺序和结果上限", async
   assert.equal(calls, rows.length);
 });
 
+test("检索先排精确词形、读音、词首，再按原顺序补齐模糊结果", async () => {
+  const { searchIndex } = await import("../site/assets/domain/search.js");
+  const rows = [
+    ["椅子", "いす", "椅子"], ["子供", "こども", "孩子"], ["甲", "子", ""],
+    ["子", "こ", "孩子"], ["子", "し", ""], ["乙", "おつ", "子"],
+  ];
+  const find = searchIndex(rows, row => row, true);
+  assert.deepEqual(find("子", 2), [rows[3], rows[4]]);
+  assert.deepEqual(find("子", 6), [3, 4, 2, 1, 0, 5].map(i => rows[i]));
+  assert.deepEqual(find("いす", 1), [rows[0]]);
+  assert.deepEqual(find("子い", 5), []);
+});
+
 test("课程缓存合并并发请求，保留近期课程和基础表，淘汰长期未访问的课程", async t => {
   const { getJSON } = await import("../site/assets/core/resources.js");
   const requests = new Map();

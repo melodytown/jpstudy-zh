@@ -6,6 +6,7 @@ import { el } from "./dom.js";
  * @property {(remaining?: number) => void} [updateDue]
  * @property {ReturnType<typeof import("../domain/review/cards.js").cardSummary>} [summary]
  * @property {string} [id]
+ * @property {string} [target] 课内词条或分区
  */
 
 // 尚未开通的视图（AI 对话后置，见方案 D3）

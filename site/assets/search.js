@@ -20,7 +20,7 @@ export async function render(view, { signal } = {}) {
 
   if (signal?.aborted) return;
   indexes ??= {
-    words: searchIndex(wordsLite, w => [w.w, w.r, w.z]),
+    words: searchIndex(wordsLite, w => [w.w, w.r, w.z], true),
     grammar: searchIndex(grammar, g => [g.pattern, g.zh?.note, g.meaningEn]),
     units: searchIndex(index, u => [u.id, u.scene, u.g.join(" "), u.first]),
   };
@@ -55,8 +55,18 @@ export async function render(view, { signal } = {}) {
       return;
     }
 
+    function heading(label, count) {
+      results.append(el("h2", {}, label + "　", el("span", { class: "dim small" }, count + " 条")));
+    }
+    function link(href, title, note, level, id) {
+      results.append(el("a", { class: "search-row", href },
+        el("div", { class: "sr-main" },
+          el("div", { class: "sr-de jp" }, title),
+          el("div", { class: "sr-zh" }, note)),
+        el("div", { class: "sr-side" }, el("span", { class: "badge" }, level ?? ""), id)));
+    }
     if (words.length) {
-      results.append(el("h2", {}, `词　`, el("span", { class: "dim small" }, `${words.length} 条`)));
+      heading("词", words.length);
       for (const w of words) {
         results.append(el("div", { class: "search-row" },
           el("div", { class: "sr-main" },
@@ -66,31 +76,13 @@ export async function render(view, { signal } = {}) {
           el("div", { class: "sr-side" },
             el("span", { class: "badge" }, w.l ?? ""),
             wordButton(w),
-            w.u ? el("a", { href: `#/unit/${w.u}` }, w.u) : null),
+            w.u ? el("a", { href: `#/unit/${w.u}/${w.i}` }, w.u) : null),
         ));
       }
     }
-    if (gs.length) {
-      results.append(el("h2", {}, `语法　`, el("span", { class: "dim small" }, `${gs.length} 条`)));
-      for (const g of gs) {
-        results.append(el("a", { class: "search-row", href: `#/grammar/${g.id}` },
-          el("div", { class: "sr-main" },
-            el("div", { class: "sr-de jp" }, g.pattern),
-            el("div", { class: "sr-zh" }, g.zh?.note ?? "")),
-          el("div", { class: "sr-side" }, el("span", { class: "badge" }, g.level ?? ""), g.unitId),
-        ));
-      }
-    }
-    if (us.length) {
-      results.append(el("h2", {}, `单元　`, el("span", { class: "dim small" }, `${us.length} 条`)));
-      for (const u of us) {
-        results.append(el("a", { class: "search-row", href: `#/unit/${u.id}` },
-          el("div", { class: "sr-main" },
-            el("div", { class: "sr-de jp" }, lessonTitle(u)),
-            el("div", { class: "sr-zh" }, `${u.first}…`)),
-          el("div", { class: "sr-side" }, el("span", { class: "badge" }, u.level), u.id),
-        ));
-      }
-    }
+    if (gs.length) heading("语法", gs.length);
+    for (const g of gs) link("#/grammar/" + g.id, g.pattern, g.zh?.note ?? "", g.level, g.unitId);
+    if (us.length) heading("单元", us.length);
+    for (const u of us) link("#/unit/" + u.id, lessonTitle(u), u.first + "…", u.level, u.id);
   }
 }
