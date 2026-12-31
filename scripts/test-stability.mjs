@@ -113,7 +113,7 @@ scenario("手机导航贴底，拖动时同步淡入淡出，收放不跳页也�
   assert.equal(await panel.getAttribute("aria-hidden"), "false");
 });
 
-scenario("手机收起导航后，底部安全区不撑高呼出按钮", async (page, context) => {
+scenario("手机收起导航后，呼出按钮始终贴底且不被安全区撑高", async (page, context) => {
   await page.route("https://**/*", route => route.abort());
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -127,7 +127,7 @@ scenario("手机收起导航后，底部安全区不撑高呼出按钮", async (
     const box = await button.boundingBox();
     baseHeight ??= box.height;
     assert.equal(box.height, baseHeight);
-    assert.equal(box.y + box.height, 844 - bottom);
+    assert.equal(box.y + box.height, page.viewportSize().height);
   }
   await button.click();
   assert.equal(await page.locator("#mobile-dock").getAttribute("aria-hidden"), "false");
