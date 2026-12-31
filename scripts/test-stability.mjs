@@ -99,9 +99,14 @@ scenario("手机导航贴底，拖动时同步淡入淡出，收放不跳页也�
   const closed = await state();
   assert.equal(closed.alpha, 0);
   assert.equal(closed.scrollY, open.scrollY);
-  await page.mouse.move(195, 824);
+  // 从距底边 60px 的透明区域起滑，避开底部系统手势。
+  const startY = page.viewportSize().height - 60;
+  const button = await page.locator("#m-summon-btn").boundingBox();
+  assert.ok(startY < button.y);
+  assert.equal(await page.evaluate(y => document.elementFromPoint(195, y).id, startY), "m-summon-zone");
+  await page.mouse.move(195, startY);
   await page.mouse.down();
-  await page.mouse.move(195, 760, { steps: 5 });
+  await page.mouse.move(195, startY - 64, { steps: 5 });
   const up = await state();
   assert.ok(up.y < closed.y && up.alpha > 0 && up.alpha < 1);
   await page.mouse.up();
